@@ -35,6 +35,11 @@ import javax.annotation.Nullable;
  *     "publicKey": "base64 raw Ed25519 public key",
  *     "description": "...",                   // optional
  *     "nsfw": false                           // optional
+ *   }],
+ *   "revoked": [{                           // optional
+ *     "pluginId": "org.example.bad",
+ *     "maxVersionCode": 5,                    // optional, all versions when missing
+ *     "reason": "..."                         // optional
  *   }]
  * }
  * </pre>
@@ -50,13 +55,17 @@ public final class PluginRepository {
     private final String name;
     @Nonnull
     private final List<Entry> plugins;
+    @Nonnull
+    private final List<Revocation> revoked;
 
     private PluginRepository(@Nonnull final String url,
                              @Nonnull final String name,
-                             @Nonnull final List<Entry> plugins) {
+                             @Nonnull final List<Entry> plugins,
+                             @Nonnull final List<Revocation> revoked) {
         this.url = url;
         this.name = name;
         this.plugins = plugins;
+        this.revoked = revoked;
     }
 
     /**
@@ -88,8 +97,16 @@ public final class PluginRepository {
                 entries.add(entry);
             }
         }
+        final List<Revocation> revoked = new ArrayList<>();
+        final JsonArray revokedArray = o.getArray("revoked");
+        for (int i = 0; i < revokedArray.size(); i++) {
+            final Revocation revocation = Revocation.parse(revokedArray.getObject(i));
+            if (revocation != null) {
+                revoked.add(revocation);
+            }
+        }
         return new PluginRepository(indexUrl, o.getString("name", indexUrl),
-                Collections.unmodifiableList(entries));
+                Collections.unmodifiableList(entries), Collections.unmodifiableList(revoked));
     }
 
     @Nonnull
@@ -105,6 +122,15 @@ public final class PluginRepository {
     @Nonnull
     public List<Entry> getPlugins() {
         return plugins;
+    }
+
+    /**
+     * @return plugin versions the repository maintainers have withdrawn. Hosts must not
+     * load or install them.
+     */
+    @Nonnull
+    public List<Revocation> getRevoked() {
+        return revoked;
     }
 
     public static final class Entry {
@@ -272,6 +298,55 @@ public final class PluginRepository {
 
         public boolean isNsfw() {
             return nsfw;
+        }
+    }
+
+    /** A withdrawn plugin: all versions, or the ones up to {@link #getMaxVersionCode()}. */
+    public static final class Revocation {
+        @Nonnull
+        private final String pluginId;
+        private final int maxVersionCode;
+        @Nullable
+        private final String reason;
+
+        public Revocation(@Nonnull final String pluginId, final int maxVersionCode,
+                          @Nullable final String reason) {
+            this.pluginId = pluginId;
+            this.maxVersionCode = maxVersionCode;
+            this.reason = reason;
+        }
+
+        @Nullable
+        private static Revocation parse(@Nullable final JsonObject o) {
+            if (o == null) {
+                return null;
+            }
+            final String pluginId = o.getString("pluginId", null);
+            if (!PluginManifest.isValidPluginId(pluginId)) {
+                return null;
+            }
+            final int max = o.get("maxVersionCode") instanceof Number
+                    ? o.getInt("maxVersionCode") : Integer.MAX_VALUE;
+            return new Revocation(pluginId, max, o.getString("reason", null));
+        }
+
+        public boolean matches(@Nonnull final String id, final int versionCode) {
+            return pluginId.equals(id) && versionCode <= maxVersionCode;
+        }
+
+        @Nonnull
+        public String getPluginId() {
+            return pluginId;
+        }
+
+        /** @return the highest withdrawn version, {@link Integer#MAX_VALUE} for all */
+        public int getMaxVersionCode() {
+            return maxVersionCode;
+        }
+
+        @Nullable
+        public String getReason() {
+            return reason;
         }
     }
 }
