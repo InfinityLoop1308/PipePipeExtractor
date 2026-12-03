@@ -31,7 +31,7 @@ public final class YoutubeApiDecoder {
     // Third-party projects: Please deploy your own instance instead of using our public instance.
     // Source code available at https://github.com/InfinityLoop1308/PipePipeEJS
     private static final String API_BASE_URL = "https://api.pipepipe.dev/decoder/decode";
-    private static final String USER_AGENT = "PipePipe/4.9.0";
+    private static final String USER_AGENT = "PipePipe/5.6.1";
 
     @Nonnull
     private static final Map<String, String> DECODE_CACHE = new HashMap<>();
