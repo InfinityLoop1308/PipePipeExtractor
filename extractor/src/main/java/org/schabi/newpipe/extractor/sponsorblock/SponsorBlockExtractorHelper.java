@@ -3,7 +3,6 @@ package org.schabi.newpipe.extractor.sponsorblock;
 import com.grack.nanojson.JsonArray;
 import com.grack.nanojson.JsonObject;
 import com.grack.nanojson.JsonParser;
-import com.grack.nanojson.JsonParserException;
 
 import org.schabi.newpipe.extractor.NewPipe;
 import org.schabi.newpipe.extractor.ServiceList;
@@ -28,7 +27,8 @@ public final class SponsorBlockExtractorHelper {
 
     public static SponsorBlockSegment[] getSegments(final StreamExtractor extractor,
                                                     final SponsorBlockApiSettings apiSettings)
-            throws UnsupportedEncodingException, ParsingException {
+            throws UnsupportedEncodingException, ParsingException, IOException,
+            AntiBotException {
         if (!extractor.getService().getServiceInfo()
                 .getMediaCapabilities()
                 .contains(StreamingService.ServiceInfo.MediaCapability.SPONSORBLOCK)) {
@@ -82,7 +82,7 @@ public final class SponsorBlockExtractorHelper {
         try {
             videoIdHash = Utils.toSha256(videoId);
         } catch (NoSuchAlgorithmException e) {
-            return new SponsorBlockSegment[0];
+            throw new ParsingException("Could not hash video ID for SponsorBlock lookup", e);
         }
 
         final String apiUrl = getApiUrl(extractor.getServiceId());
@@ -93,18 +93,14 @@ public final class SponsorBlockExtractorHelper {
                 + "&actionTypes=" + actionParams
                 + (apiUrl.contains("bsbsb.top") ? "" : "&userAgent=Mozilla/5.0");
 
-        JsonArray responseArray = null;
-
+        final String responseBody = NewPipe.getDownloader().get(
+                url, url.contains("bsbsb.top") ? BilibiliService.getSponsorBlockHeaders() : null)
+                .responseBody();
+        final JsonArray responseArray;
         try {
-            final String responseBody = NewPipe.getDownloader().get(url, url.contains("bsbsb.top")? BilibiliService.getSponsorBlockHeaders(): null).responseBody();
-
             responseArray = JsonParser.array().from(responseBody);
-        } catch (AntiBotException | IOException | JsonParserException e) {
-            // ignored
-        }
-
-        if (responseArray == null) {
-            return new SponsorBlockSegment[0];
+        } catch (final com.grack.nanojson.JsonParserException e) {
+            throw new ParsingException("Could not parse SponsorBlock response", e);
         }
 
         final ArrayList<SponsorBlockSegment> result = new ArrayList<>();

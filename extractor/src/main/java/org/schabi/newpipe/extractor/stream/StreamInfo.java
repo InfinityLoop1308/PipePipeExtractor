@@ -14,12 +14,13 @@ import org.schabi.newpipe.extractor.utils.ExtractorHelper;
 
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
-import java.util.ArrayList;
+import java.net.SocketTimeoutException;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -95,21 +96,29 @@ public class StreamInfo extends Info {
         final long totalStartedAt = System.nanoTime();
         final SponsorBlockApiSettings sponsorBlockApiSettings = extractor.getService()
                 .getSponsorBlockApiSettings();
-        final AtomicReference<SponsorBlockSegment[]> sponsorBlockSegments =
+        final AtomicReference<SponsorBlockFetchResult> sponsorBlockResult =
                 new AtomicReference<>();
+        final AtomicReference<StreamInfo> streamInfoReference = new AtomicReference<>();
         final CountDownLatch sponsorBlockFinished = new CountDownLatch(1);
         if (sponsorBlockApiSettings != null) {
+            final long sponsorBlockStartedAtNanos = System.nanoTime();
             new Thread(() -> {
-                final long sponsorBlockStartedAt = System.nanoTime();
+                SponsorBlockFetchResult result;
                 try {
-                    sponsorBlockSegments.set(SponsorBlockExtractorHelper.getSegments(
-                            extractor, sponsorBlockApiSettings));
-                } catch (UnsupportedEncodingException | ParsingException e) {
+                    result = SponsorBlockFetchResult.success(
+                            SponsorBlockExtractorHelper.getSegments(extractor,
+                                    sponsorBlockApiSettings));
+                } catch (final Exception e) {
                     e.printStackTrace();
-                } finally {
-                    logPerformance(performanceId, "sponsorBlock.request", sponsorBlockStartedAt);
-                    sponsorBlockFinished.countDown();
+                    result = SponsorBlockFetchResult.failure(e);
                 }
+                sponsorBlockResult.set(result);
+                final StreamInfo info = streamInfoReference.get();
+                if (info != null) {
+                    info.applySponsorBlockFetchResult(result);
+                }
+                logPerformance(performanceId, "sponsorBlock.request", sponsorBlockStartedAtNanos);
+                sponsorBlockFinished.countDown();
             }, "SponsorBlock-" + performanceId).start();
         }
 
@@ -128,17 +137,22 @@ public class StreamInfo extends Info {
             extractOptionalData(streamInfo, extractor);
             logPerformance(performanceId, "streamInfo.optional", stageStartedAt);
             if (sponsorBlockApiSettings != null) {
+                streamInfo.sponsorBlockFetchStatus = SponsorBlockFetchStatus.PENDING;
+                streamInfoReference.set(streamInfo);
+                final SponsorBlockFetchResult result = sponsorBlockResult.get();
+                if (result != null) {
+                    streamInfo.applySponsorBlockFetchResult(result);
+                }
                 final long startTime = System.nanoTime();
                 try {
                     sponsorBlockFinished.await(3, TimeUnit.SECONDS);
                 } catch (final InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
-                final SponsorBlockSegment[] segments = sponsorBlockSegments.get();
-                if (segments != null) {
-                    streamInfo.setSponsorBlockSegments(segments);
-                }
                 logPerformance(performanceId, "sponsorBlock.wait", startTime);
+            } else {
+                streamInfo.sponsorBlockFetchStatus = SponsorBlockFetchStatus.UNAVAILABLE;
+                streamInfo.fetchSponsorBlockFinished = true;
             }
             logPerformance(performanceId, "streamInfo.total", totalStartedAt);
             return streamInfo;
@@ -588,7 +602,46 @@ public class StreamInfo extends Info {
     private List<StreamInfoItem> partitions = new ArrayList<>();
     private boolean shortFormContent = false;
     private List<SponsorBlockSegment> sponsorBlockSegments = new ArrayList<>();
-    private boolean fetchSponsorBlockFinished = false;
+    private volatile boolean fetchSponsorBlockFinished = false;
+    private volatile SponsorBlockFetchStatus sponsorBlockFetchStatus =
+            SponsorBlockFetchStatus.UNAVAILABLE;
+
+    public enum SponsorBlockFetchStatus {
+        PENDING,
+        SUCCEEDED,
+        FAILED,
+        NETWORK_TIMEOUT,
+        UNAVAILABLE
+    }
+
+    public interface SponsorBlockFetchListener {
+        void onSponsorBlockFetchCompleted(@Nonnull StreamInfo streamInfo,
+                                          @Nonnull SponsorBlockFetchStatus status);
+    }
+
+    private static final class SponsorBlockFetchResult {
+        private final SponsorBlockSegment[] segments;
+        private final SponsorBlockFetchStatus status;
+
+        private SponsorBlockFetchResult(final SponsorBlockSegment[] segments,
+                                        final SponsorBlockFetchStatus status) {
+            this.segments = segments;
+            this.status = status;
+        }
+
+        private static SponsorBlockFetchResult success(final SponsorBlockSegment[] segments) {
+            return new SponsorBlockFetchResult(segments, SponsorBlockFetchStatus.SUCCEEDED);
+        }
+
+        private static SponsorBlockFetchResult failure(final Exception error) {
+            final SponsorBlockFetchStatus status =
+                    error instanceof SocketTimeoutException
+                            ? SponsorBlockFetchStatus.NETWORK_TIMEOUT
+                            : SponsorBlockFetchStatus.FAILED;
+            return new SponsorBlockFetchResult(new SponsorBlockSegment[0], status);
+        }
+    }
+    private final List<SponsorBlockFetchListener> sponsorBlockFetchListeners = new ArrayList<>();
     private boolean membersOnly = false;
 
     /**
@@ -1054,12 +1107,54 @@ public class StreamInfo extends Info {
     }
 
     public SponsorBlockSegment[] getSponsorBlockSegments() {
-        return sponsorBlockSegments.toArray(new SponsorBlockSegment[0]);
+        synchronized (sponsorBlockSegments) {
+            return sponsorBlockSegments.toArray(new SponsorBlockSegment[0]);
+        }
     }
 
     public void setSponsorBlockSegments(final SponsorBlockSegment[] sponsorBlockSegments) {
-        this.sponsorBlockSegments.clear();
-        Collections.addAll(this.sponsorBlockSegments, sponsorBlockSegments);
+        synchronized (this.sponsorBlockSegments) {
+            this.sponsorBlockSegments.clear();
+            Collections.addAll(this.sponsorBlockSegments, sponsorBlockSegments);
+        }
+    }
+
+    private void applySponsorBlockFetchResult(final SponsorBlockFetchResult result) {
+        final List<SponsorBlockFetchListener> listeners;
+        synchronized (this) {
+            if (fetchSponsorBlockFinished) {
+                return;
+            }
+            setSponsorBlockSegments(result.segments);
+            sponsorBlockFetchStatus = result.status;
+            fetchSponsorBlockFinished = true;
+            listeners = new ArrayList<>(sponsorBlockFetchListeners);
+            sponsorBlockFetchListeners.clear();
+        }
+        for (final SponsorBlockFetchListener listener : listeners) {
+            listener.onSponsorBlockFetchCompleted(this, result.status);
+        }
+    }
+
+    public SponsorBlockFetchStatus getSponsorBlockFetchStatus() {
+        return sponsorBlockFetchStatus;
+    }
+
+    public void addSponsorBlockFetchListener(@Nonnull final SponsorBlockFetchListener listener) {
+        final SponsorBlockFetchStatus currentStatus;
+        synchronized (this) {
+            currentStatus = sponsorBlockFetchStatus;
+            if (currentStatus == SponsorBlockFetchStatus.PENDING) {
+                sponsorBlockFetchListeners.add(listener);
+                return;
+            }
+        }
+        listener.onSponsorBlockFetchCompleted(this, currentStatus);
+    }
+
+    public synchronized void removeSponsorBlockFetchListener(
+            @Nonnull final SponsorBlockFetchListener listener) {
+        sponsorBlockFetchListeners.remove(listener);
     }
 
     public void addSponsorBlockSegment(final SponsorBlockSegment sponsorBlockSegment) {
