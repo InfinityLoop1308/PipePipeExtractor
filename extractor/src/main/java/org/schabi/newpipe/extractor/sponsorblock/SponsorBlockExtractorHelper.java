@@ -11,7 +11,6 @@ import org.schabi.newpipe.extractor.StreamingService;
 import org.schabi.newpipe.extractor.downloader.Response;
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
 import org.schabi.newpipe.extractor.exceptions.AntiBotException;
-import org.schabi.newpipe.extractor.services.bilibili.BilibiliService;
 import org.schabi.newpipe.extractor.stream.StreamExtractor;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.extractor.utils.Utils;
@@ -86,17 +85,15 @@ public final class SponsorBlockExtractorHelper {
         }
 
         final String apiUrl = getApiUrl(extractor.getServiceId());
-        // bsbsb.top (BiliBili SponsorBlock) rejects unknown query parameters,
-        // while sponsor.ajay.app requires the userAgent one.
         final String url = apiUrl + "skipSegments/" + videoIdHash.substring(0, 4)
                 + "?categories=" + categoryParams
                 + "&actionTypes=" + actionParams
-                + (apiUrl.contains("bsbsb.top") ? "" : "&userAgent=Mozilla/5.0");
+                + "&userAgent=Mozilla/5.0";
 
         JsonArray responseArray = null;
 
         try {
-            final String responseBody = NewPipe.getDownloader().get(url, url.contains("bsbsb.top")? BilibiliService.getSponsorBlockHeaders(): null).responseBody();
+            final String responseBody = NewPipe.getDownloader().get(url).responseBody();
 
             responseArray = JsonParser.array().from(responseBody);
         } catch (AntiBotException | IOException | JsonParserException e) {
@@ -177,10 +174,9 @@ public final class SponsorBlockExtractorHelper {
                 + "&endTime=" + endInSeconds
                 + "&category=" + segment.category.getApiName()
                 + "&userID=" + userId
-                // bsbsb.top (BiliBili SponsorBlock) rejects unknown query parameters
-                + (apiUrl.contains("bsbsb.top") ? "" : "&userAgent=PipePipe/1.1.0")
+                + "&userAgent=PipePipe/1.1.0"
                 + "&actionType=" + actionType;
-        return NewPipe.getDownloader().post(url, apiUrl.contains("bsbsb.top")? BilibiliService.getSponsorBlockHeaders(): null, new byte[0]);
+        return NewPipe.getDownloader().post(url, null, new byte[0]);
     }
 
     public static Response submitSponsorBlockSegmentVote(final String uuid,
@@ -193,7 +189,7 @@ public final class SponsorBlockExtractorHelper {
                 + "&userID=" + userId
                 + "&type=" + vote;
 
-        return NewPipe.getDownloader().post(url, apiUrl.contains("bsbsb.top")? BilibiliService.getSponsorBlockHeaders(): null, new byte[0]);
+        return NewPipe.getDownloader().post(url, null, new byte[0]);
     }
 
     public static String getApiUrl(StreamInfo streamInfo) {
@@ -201,12 +197,9 @@ public final class SponsorBlockExtractorHelper {
     }
 
     public static String getApiUrl(int serviceId) {
-        String apiUrl = "https://sponsor.ajay.app/api/";
         if (serviceId == ServiceList.YouTube.getServiceId()) {
-            apiUrl = "https://sponsor.ajay.app/api/";
-        } else if (serviceId == ServiceList.BiliBili.getServiceId()) {
-            apiUrl = "https://bsbsb.top/api/";
+            return "https://sponsor.ajay.app/api/";
         }
-        return apiUrl;
+        throw new IllegalArgumentException("SponsorBlock is not supported for service " + serviceId);
     }
 }

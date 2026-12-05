@@ -311,12 +311,6 @@ public class BilibiliService extends StreamingService {
         return httpHeaders;
     }
 
-    static public LinkedHashMap<String, List<String>> getSponsorBlockHeaders(){
-        final LinkedHashMap<String, List<String>> headers = new LinkedHashMap<>();
-        headers.put("Origin", Collections.singletonList("PipePipe"));
-        return headers;
-    }
-
     static public LinkedHashMap<String, List<String>> getLoggedHeadersOrNull(String originalUrl, String condition) throws MalformedURLException {
         if (ServiceList.BiliBili.hasTokens() && ServiceList.BiliBili.getCookieFunctions() != null
                 && ServiceList.BiliBili.getCookieFunctions().contains(condition)) {
@@ -425,7 +419,7 @@ public class BilibiliService extends StreamingService {
     }
 
     public BilibiliService(int id) {
-        super(id, "BiliBili", Arrays.asList(VIDEO, COMMENTS, BULLET_COMMENTS, SPONSORBLOCK));
+        super(id, "BiliBili", Arrays.asList(VIDEO, COMMENTS, BULLET_COMMENTS));
         watchDataCache = new WatchDataCache();
     }
 
