@@ -160,7 +160,8 @@ public class NiconicoStreamExtractor extends StreamExtractor {
             return page.getElementsByClass("thumbnail").attr("src")
                     .replace("http:", "https:");
         }
-        return watch.getObject("video").getObject("thumbnail").getString("ogp")
+        // The OGP image includes a play button overlay; use the player thumbnail instead.
+        return watch.getObject("video").getObject("thumbnail").getString("player")
                 .replace("http:", "https:");
     }
 
