@@ -30,9 +30,12 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 public final class AudioStream extends Stream {
+    private static final long serialVersionUID = -8006479422740771141L;
+
     public static final int UNKNOWN_BITRATE = -1;
 
     private final int averageBitrate;
+    private final boolean drc;
 
     private String audioTrackId;
     private String audioTrackName;
@@ -75,6 +78,7 @@ public final class AudioStream extends Stream {
         private String audioTrackId;
         private String audioTrackName;
         private String audioLocale;
+        private boolean drc;
         private long availableAt = AVAILABLE_AT_UNKNOWN;
         @Nullable
         private Serializable deliveryMethodInfo;
@@ -265,6 +269,11 @@ public final class AudioStream extends Stream {
             return this;
         }
 
+        public Builder setIsDrc(final boolean drc) {
+            this.drc = drc;
+            return this;
+        }
+
         public Builder setAvailableAt(final long availableAt) {
             this.availableAt = availableAt;
             return this;
@@ -320,7 +329,7 @@ public final class AudioStream extends Stream {
 
             final AudioStream stream = new AudioStream(id, content, isUrl, mediaFormat, deliveryMethod, averageBitrate, codec,
                     bitrate, initStart, initEnd, indexStart, indexEnd, manifestUrl, itagItem,
-                    quality, audioTrackId, audioTrackName, audioLocale, availableAt,
+                    quality, audioTrackId, audioTrackName, audioLocale, drc, availableAt,
                     deliveryMethodInfo);
             stream.setRequestHeaders(requestHeaders);
             stream.setCacheable(cacheable);
@@ -364,6 +373,7 @@ public final class AudioStream extends Stream {
                         @Nullable final String audioTrackId,
                         @Nullable final String audioTrackName,
                         @Nullable final String audioLocale,
+                        final boolean drc,
                         final long availableAt,
                         @Nullable final Serializable deliveryMethodInfo) {
         super(id, content, isUrl, format, deliveryMethod, manifestUrl, availableAt,
@@ -398,6 +408,7 @@ public final class AudioStream extends Stream {
         this.audioTrackId = audioTrackId;
         this.audioTrackName = audioTrackName;
         this.audioLocale = audioLocale;
+        this.drc = drc;
     }
 
     /**
@@ -406,8 +417,14 @@ public final class AudioStream extends Stream {
     @Override
     public boolean equalStats(final Stream cmp) {
         return super.equalStats(cmp) && cmp instanceof AudioStream
+                && drc == ((AudioStream) cmp).drc
                 && averageBitrate == ((AudioStream) cmp).averageBitrate
                 && Objects.equals(audioTrackId, ((AudioStream) cmp).audioTrackId);
+    }
+
+    /** Whether this audio has dynamic range compression applied. */
+    public boolean isDrc() {
+        return drc;
     }
 
     /**

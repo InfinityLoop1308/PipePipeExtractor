@@ -26,6 +26,7 @@ final class ItagInfo implements Serializable {
     @Nonnull
     private final ItagItem itagItem;
     private boolean isUrl;
+    private boolean drc;
     @Nullable
     private String obfuscatedSignature;
     @Nullable
@@ -115,6 +116,14 @@ final class ItagInfo implements Serializable {
      */
     boolean getIsUrl() {
         return isUrl;
+    }
+
+    boolean isDrc() {
+        return drc;
+    }
+
+    void setIsDrc(final boolean drc) {
+        this.drc = drc;
     }
 
     void setAudioTrackInfo(@Nullable final String audioTrackId,

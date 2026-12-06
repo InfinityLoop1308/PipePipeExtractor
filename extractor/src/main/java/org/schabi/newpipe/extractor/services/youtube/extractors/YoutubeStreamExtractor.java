@@ -941,6 +941,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                             .setMediaFormat(itagItem.getMediaFormat())
                             .setAverageBitrate(itagItem.getAverageBitrate())
                             .setItagItem(itagItem)
+                            .setIsDrc(format.isDrc())
                             .setDeliveryMethod(DeliveryMethod.SABR);
                     builder.setDeliveryMethodInfo(sabrInfo);
                     // Multi-track audio: the same itag is served once per language. Carry the track
@@ -956,9 +957,9 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                                 .setAudioLocale(langPart.split("-")[0]);
                         streamId = id + "-" + trackId;
                     }
-                    final String audioStreamId = streamId;
+                    final String audioStreamId = streamId + (format.isDrc() ? "-drc" : "");
                     final AudioStream stream = builder.setId(audioStreamId).build();
-                    // Dedup by id (itag, or itag+track when multi-track), not Stream.equalStats: all
+                    // Keep normal and DRC variants per (itag, track), not Stream.equalStats: all
                     // SABR formats share the same MediaFormat/delivery, so equalStats would collapse
                     // every bitrate/codec to one.
                     if (cachedAudioStreams.stream().noneMatch(s -> audioStreamId.equals(s.getId()))) {
@@ -1045,6 +1046,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                         .setAudioTrackId(info.getAudioTrackId())
                         .setAudioTrackName(info.getAudioTrackName())
                         .setAudioLocale(info.getAudioLocale())
+                        .setIsDrc(info.isDrc())
                         .build();
                 if (!Stream.containSimilarStream(stream, cachedAudioStreams)) {
                     cachedAudioStreams.add(stream);
@@ -1164,6 +1166,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
         url += "&" + CPN + "=" + cpn;
         fillSabrItagItem(item, format);
         final ItagInfo info = new ItagInfo(url, item);
+        info.setIsDrc(format.getBoolean("isDrc", false));
         info.setIsUrl(!"FORMAT_STREAM_TYPE_OTF".equalsIgnoreCase(
                 format.getString("type", EMPTY_STRING)));
         if (urlParts.signature != null) {
