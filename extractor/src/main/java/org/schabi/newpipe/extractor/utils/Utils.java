@@ -36,6 +36,7 @@ public final class Utils {
     public static final String EMPTY_STRING = "";
     private static final Pattern M_PATTERN = Pattern.compile("(https?)?://m\\.");
     private static final Pattern WWW_PATTERN = Pattern.compile("(https?)?://www\\.");
+    private static final Pattern NON_DIGIT_PATTERN = Pattern.compile("\\D+");
     private static final Pattern NUMBER_WITH_MULTIPLIER_PATTERN =
             Pattern.compile("[\\d]+([\\.,][\\d]+)?([KMBkmb])+");
     private static final Pattern NUMBER_PATTERN = Pattern.compile("([\\d]+([\\.,][\\d]+)?)");
@@ -80,7 +81,7 @@ public final class Utils {
      */
     @Nonnull
     public static String removeNonDigitCharacters(@Nonnull final String toRemove) {
-        return toRemove.replaceAll("\\D+", "");
+        return NON_DIGIT_PATTERN.matcher(toRemove).replaceAll("");
     }
 
     /**
