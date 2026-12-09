@@ -15,6 +15,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getImagesFromThumbnailsArray;
 import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getUrlFromNavigationEndpoint;
@@ -24,11 +25,17 @@ import static org.schabi.newpipe.extractor.utils.Utils.mixedNumberWordToLong;
 import static org.schabi.newpipe.extractor.utils.Utils.removeNonDigitCharacters;
 
 public class YoutubeLockupStreamInfoItemExtractor implements StreamInfoItemExtractor {
+    private static final Pattern VIEWS_PATTERN = Pattern.compile("\\bviews?\\b");
+
     private final JsonObject lockupViewModel;
     private final JsonObject thumbnailViewModel;
     private final JsonObject lockupMetadataViewModel;
     private final TimeAgoParser timeAgoParser;
     private StreamType cachedStreamType;
+    private boolean uploaderTextResolved;
+    private JsonObject cachedUploaderText;
+    private boolean textualUploadDateResolved;
+    private String cachedTextualUploadDate;
 
     public YoutubeLockupStreamInfoItemExtractor(final JsonObject lockupViewModel,
                                                 @Nullable final TimeAgoParser timeAgoParser) {
@@ -275,6 +282,15 @@ public class YoutubeLockupStreamInfoItemExtractor implements StreamInfoItemExtra
 
     @Nullable
     private JsonObject getUploaderText() {
+        if (!uploaderTextResolved) {
+            cachedUploaderText = findUploaderText();
+            uploaderTextResolved = true;
+        }
+        return cachedUploaderText;
+    }
+
+    @Nullable
+    private JsonObject findUploaderText() {
         final JsonArray metadataRows = lockupMetadataViewModel.getObject("metadata")
                 .getObject("contentMetadataViewModel")
                 .getArray("metadataRows");
@@ -468,7 +484,7 @@ public class YoutubeLockupStreamInfoItemExtractor implements StreamInfoItemExtra
         }
 
         final String lowerCaseText = text.toLowerCase(Locale.ROOT);
-        return lowerCaseText.matches(".*\\bviews?\\b.*")
+        return VIEWS_PATTERN.matcher(lowerCaseText).find()
                 || lowerCaseText.contains("ukubukwa")
                 || lowerCaseText.contains("no views")
                 || lowerCaseText.contains("akukho ukubukwa")
@@ -500,6 +516,15 @@ public class YoutubeLockupStreamInfoItemExtractor implements StreamInfoItemExtra
     @Nullable
     @Override
     public String getTextualUploadDate() throws ParsingException {
+        if (!textualUploadDateResolved) {
+            cachedTextualUploadDate = findTextualUploadDate();
+            textualUploadDateResolved = true;
+        }
+        return cachedTextualUploadDate;
+    }
+
+    @Nullable
+    private String findTextualUploadDate() {
         final JsonArray metadataRows = lockupMetadataViewModel.getObject("metadata")
                 .getObject("contentMetadataViewModel")
                 .getArray("metadataRows");

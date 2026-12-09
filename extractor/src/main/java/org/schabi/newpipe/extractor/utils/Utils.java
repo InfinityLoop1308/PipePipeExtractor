@@ -36,6 +36,9 @@ public final class Utils {
     public static final String EMPTY_STRING = "";
     private static final Pattern M_PATTERN = Pattern.compile("(https?)?://m\\.");
     private static final Pattern WWW_PATTERN = Pattern.compile("(https?)?://www\\.");
+    private static final Pattern NUMBER_WITH_MULTIPLIER_PATTERN =
+            Pattern.compile("[\\d]+([\\.,][\\d]+)?([KMBkmb])+");
+    private static final Pattern NUMBER_PATTERN = Pattern.compile("([\\d]+([\\.,][\\d]+)?)");
 
     private Utils() {
         // no instance
@@ -101,13 +104,10 @@ public final class Utils {
         if (numberWord.equals("No views")) {
             return 0L;
         }
-        String multiplier = "";
-        try {
-            multiplier = Parser.matchGroup("[\\d]+([\\.,][\\d]+)?([KMBkmb])+", numberWord, 2);
-        } catch (final ParsingException ignored) {
-        }
+        final Matcher multiplierMatcher = NUMBER_WITH_MULTIPLIER_PATTERN.matcher(numberWord);
+        final String multiplier = multiplierMatcher.find() ? multiplierMatcher.group(2) : "";
         final double count = Double.parseDouble(
-                Parser.matchGroup1("([\\d]+([\\.,][\\d]+)?)", numberWord).replace(",", "."));
+                Parser.matchGroup1(NUMBER_PATTERN, numberWord).replace(",", "."));
         switch (multiplier.toUpperCase()) {
             case "K":
                 return (long) (count * 1e3);

@@ -55,12 +55,15 @@ public class YoutubeStreamInfoItemExtractor implements StreamInfoItemExtractor {
             Pattern.compile("^[^,\\d]+,\\s*(\\S+\\s+\\d{1,2})\\s+(\\d{1,2}:\\d{2})$");
     private static final Pattern SCHEDULED_TIME_SLOT_PATTERN =
             Pattern.compile("^(\\d{1,2}:\\d{2})\\s*[\\u2013-]\\s*\\d{1,2}:\\d{2}$");
+    private static final Pattern VIEWS_PATTERN = Pattern.compile("\\bviews?\\b");
     private static final Locale[] SCHEDULED_DATE_LOCALES = {
             Locale.forLanguageTag("zu"), Locale.ENGLISH};
 
     private final JsonObject videoInfo;
     private final TimeAgoParser timeAgoParser;
     private StreamType cachedStreamType;
+    private boolean textualUploadDateResolved;
+    private String cachedTextualUploadDate;
     private JsonObject tempVideoInfo;
     private String fallbackUploaderName;
     private String fallbackUploaderUrl;
@@ -466,6 +469,15 @@ public class YoutubeStreamInfoItemExtractor implements StreamInfoItemExtractor {
     @Nullable
     @Override
     public String getTextualUploadDate() throws ParsingException {
+        if (!textualUploadDateResolved) {
+            cachedTextualUploadDate = findTextualUploadDate();
+            textualUploadDateResolved = true;
+        }
+        return cachedTextualUploadDate;
+    }
+
+    @Nullable
+    private String findTextualUploadDate() throws ParsingException {
         if (getStreamType().equals(StreamType.LIVE_STREAM)) {
             return null;
         }
@@ -604,7 +616,7 @@ public class YoutubeStreamInfoItemExtractor implements StreamInfoItemExtractor {
                     for (final Object runObj : runs) {
                         final String text = ((JsonObject) runObj).getString("text");
                         if (text != null
-                                && (text.toLowerCase().matches(".*\\bviews?\\b.*")
+                                && (VIEWS_PATTERN.matcher(text.toLowerCase()).find()
                                 || text.toLowerCase().contains("ukubukwa")
                                 || text.toLowerCase().contains("no views")
                                 || text.toLowerCase().contains("akukho"))) {
@@ -638,7 +650,7 @@ public class YoutubeStreamInfoItemExtractor implements StreamInfoItemExtractor {
                         final String content = ((JsonObject) part)
                                 .getObject("text")
                                 .getString("content");
-                        if (content != null && (content.toLowerCase().matches(".*\\bviews?\\b.*")
+                        if (content != null && (VIEWS_PATTERN.matcher(content.toLowerCase()).find()
                                 || content.toLowerCase().contains("ukubukwa")
                                 || content.toLowerCase().contains("no views")
                                 || content.toLowerCase().contains("akukho"))) {
