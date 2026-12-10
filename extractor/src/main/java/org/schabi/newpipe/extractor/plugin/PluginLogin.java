@@ -1,5 +1,9 @@
 package org.schabi.newpipe.extractor.plugin;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 import javax.annotation.Nonnull;
 
 /**
@@ -14,6 +18,13 @@ public final class PluginLogin {
     /** Preference key used when {@code login.key} is omitted. */
     public static final String DEFAULT_KEY = "login_cookies";
 
+    /** Host account preferences, stored in the plugin's own preferences file. */
+    public static final String OVERRIDE_ENABLED_KEY = "pipepipe_override_cookies";
+    public static final String OVERRIDE_VALUE_KEY = "pipepipe_override_cookies_value";
+    public static final String FUNCTIONS_KEY = "pipepipe_cookie_functions";
+
+    @Nonnull
+    private final List<PluginSetting.Option> functions;
     @Nonnull
     private final String url;
     @Nonnull
@@ -24,9 +35,27 @@ public final class PluginLogin {
     public PluginLogin(@Nonnull final String url,
                        @Nonnull final String cookie,
                        @Nonnull final String key) {
+        this(url, cookie, key, Collections.emptyList());
+    }
+
+    public PluginLogin(@Nonnull final String url,
+                       @Nonnull final String cookie,
+                       @Nonnull final String key,
+                       @Nonnull final List<PluginSetting.Option> functions) {
+        this.functions = Collections.unmodifiableList(new ArrayList<>(functions));
         this.url = url;
         this.cookie = cookie;
         this.key = key;
+    }
+
+    /**
+     * @return uses of the credentials users may enable, all enabled by default. The host
+     * forwards the selection to StreamingService.setCookieFunctions, and the effective
+     * credentials (including a manual override) to StreamingService.setTokens.
+     */
+    @Nonnull
+    public List<PluginSetting.Option> getFunctions() {
+        return functions;
     }
 
     /**

@@ -186,7 +186,13 @@ public final class PluginManifest {
             if (key.trim().isEmpty()) {
                 throw new PluginException("Invalid login.key");
             }
-            login = new PluginLogin(url, requireString(l, "cookie"), key);
+            final Object functions = l.get("functions");
+            if (functions != null && !(functions instanceof JsonArray)) {
+                throw new PluginException("login.functions must be an array");
+            }
+            login = new PluginLogin(url, requireString(l, "cookie"), key,
+                    functions == null ? Collections.emptyList()
+                            : parseOptions((JsonArray) functions, "login.functions"));
         }
 
         final PluginTheme theme = o.has("theme") ? PluginTheme.parse(o.getObject("theme")) : null;
@@ -225,25 +231,10 @@ public final class PluginManifest {
         if (!(s.get("values") instanceof JsonArray) || s.getArray("values").isEmpty()) {
             throw new PluginException("Missing values for " + key);
         }
-        final JsonArray valuesArray = s.getArray("values");
-        final List<PluginSetting.Option> values = new ArrayList<>();
+        final List<PluginSetting.Option> values = parseOptions(s.getArray("values"), key);
         final Set<String> seen = new HashSet<>();
-        for (int i = 0; i < valuesArray.size(); i++) {
-            final Object item = valuesArray.get(i);
-            final PluginSetting.Option option;
-            if (item instanceof String) {
-                option = new PluginSetting.Option((String) item, (String) item);
-            } else if (item instanceof JsonObject) {
-                final JsonObject o = (JsonObject) item;
-                final String value = requireString(o, "value");
-                option = new PluginSetting.Option(value, o.getString("title", value));
-            } else {
-                throw new PluginException("Invalid value of " + key);
-            }
-            if (option.getValue().trim().isEmpty() || !seen.add(option.getValue())) {
-                throw new PluginException("Empty or duplicate value of " + key);
-            }
-            values.add(option);
+        for (final PluginSetting.Option option : values) {
+            seen.add(option.getValue());
         }
 
         if (type == PluginSetting.Type.SELECT) {
@@ -269,6 +260,32 @@ public final class PluginManifest {
             }
         }
         return new PluginSetting(key, type, title, summary, null, values, defaults);
+    }
+
+    @Nonnull
+    private static List<PluginSetting.Option> parseOptions(@Nonnull final JsonArray valuesArray,
+                                                          @Nonnull final String key)
+            throws PluginException {
+        final List<PluginSetting.Option> values = new ArrayList<>();
+        final Set<String> seen = new HashSet<>();
+        for (int i = 0; i < valuesArray.size(); i++) {
+            final Object item = valuesArray.get(i);
+            final PluginSetting.Option option;
+            if (item instanceof String) {
+                option = new PluginSetting.Option((String) item, (String) item);
+            } else if (item instanceof JsonObject) {
+                final JsonObject o = (JsonObject) item;
+                final String value = requireString(o, "value");
+                option = new PluginSetting.Option(value, o.getString("title", value));
+            } else {
+                throw new PluginException("Invalid value of " + key);
+            }
+            if (option.getValue().trim().isEmpty() || !seen.add(option.getValue())) {
+                throw new PluginException("Empty or duplicate value of " + key);
+            }
+            values.add(option);
+        }
+        return values;
     }
 
     public static boolean isValidPluginId(@Nullable final String pluginId) {
