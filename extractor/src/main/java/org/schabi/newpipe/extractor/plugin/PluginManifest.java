@@ -7,8 +7,10 @@ import com.grack.nanojson.JsonParserException;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import javax.annotation.Nonnull;
@@ -31,7 +33,11 @@ import javax.annotation.Nullable;
  *   "description": "...",                     // optional
  *   "icon": "icon.png",                       // optional, path of a PNG/WebP in the package
  *   "settings": [                             // optional
- *     {"key": "instance", "type": "string", "title": "Instance", "default": "https://..."}
+ *     {"key": "instance", "type": "string", "title": "Instance", "default": "https://..."},
+ *     {"key": "quality", "type": "select", "title": "Quality",  // since API 1.2
+ *      "values": ["1080p", {"value": "720", "title": "720p"}], "default": "1080p"},
+ *     {"key": "tabs", "type": "multiselect", "title": "Tabs",   // since API 1.2
+ *      "values": ["videos", "live"], "default": ["videos"]}
  *   ],
  *   "login": {                                // optional, cookie based web login
  *     "url": "https://example.org/login",     // https page opened in a web view
@@ -166,9 +172,7 @@ public final class PluginManifest {
             } catch (final IllegalArgumentException e) {
                 throw new PluginException("Unknown setting type for " + key, e);
             }
-            final Object def = s.get("default");
-            settings.add(new PluginSetting(key, type, requireString(s, "title"),
-                    s.getString("summary", null), def == null ? null : String.valueOf(def)));
+            settings.add(parseSetting(s, key, type));
         }
 
         PluginLogin login = null;
@@ -203,6 +207,68 @@ public final class PluginManifest {
                 Collections.unmodifiableList(settings),
                 login,
                 theme);
+    }
+
+    @Nonnull
+    private static PluginSetting parseSetting(@Nonnull final JsonObject s,
+                                              @Nonnull final String key,
+                                              @Nonnull final PluginSetting.Type type)
+            throws PluginException {
+        final String title = requireString(s, "title");
+        final String summary = s.getString("summary", null);
+        final Object def = s.get("default");
+        if (type != PluginSetting.Type.SELECT && type != PluginSetting.Type.MULTISELECT) {
+            return new PluginSetting(key, type, title, summary,
+                    def == null ? null : String.valueOf(def));
+        }
+
+        if (!(s.get("values") instanceof JsonArray) || s.getArray("values").isEmpty()) {
+            throw new PluginException("Missing values for " + key);
+        }
+        final JsonArray valuesArray = s.getArray("values");
+        final List<PluginSetting.Option> values = new ArrayList<>();
+        final Set<String> seen = new HashSet<>();
+        for (int i = 0; i < valuesArray.size(); i++) {
+            final Object item = valuesArray.get(i);
+            final PluginSetting.Option option;
+            if (item instanceof String) {
+                option = new PluginSetting.Option((String) item, (String) item);
+            } else if (item instanceof JsonObject) {
+                final JsonObject o = (JsonObject) item;
+                final String value = requireString(o, "value");
+                option = new PluginSetting.Option(value, o.getString("title", value));
+            } else {
+                throw new PluginException("Invalid value of " + key);
+            }
+            if (option.getValue().trim().isEmpty() || !seen.add(option.getValue())) {
+                throw new PluginException("Empty or duplicate value of " + key);
+            }
+            values.add(option);
+        }
+
+        if (type == PluginSetting.Type.SELECT) {
+            if (def != null && !(def instanceof String && seen.contains(def))) {
+                throw new PluginException("Default of " + key + " is not one of its values");
+            }
+            return new PluginSetting(key, type, title, summary, (String) def,
+                    values, Collections.emptyList());
+        }
+
+        final List<String> defaults = new ArrayList<>();
+        if (def != null) {
+            if (!(def instanceof JsonArray)) {
+                throw new PluginException("Default of " + key + " must be an array");
+            }
+            for (final Object d : (JsonArray) def) {
+                if (!(d instanceof String) || !seen.contains(d)) {
+                    throw new PluginException("Default of " + key + " is not one of its values");
+                }
+                if (!defaults.contains(d)) {
+                    defaults.add((String) d);
+                }
+            }
+        }
+        return new PluginSetting(key, type, title, summary, null, values, defaults);
     }
 
     public static boolean isValidPluginId(@Nullable final String pluginId) {
