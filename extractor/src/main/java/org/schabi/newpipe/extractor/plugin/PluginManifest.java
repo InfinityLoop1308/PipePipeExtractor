@@ -39,7 +39,7 @@ import javax.annotation.Nullable;
  *     {"key": "tabs", "type": "multiselect", "title": "Tabs",   // since API 1.2
  *      "values": ["videos", "live"], "default": ["videos"]}
  *   ],
- *   "login": {                                // optional, cookie based web login
+ *   "login": {                                // optional, defaults to cookie based web login
  *     "url": "https://example.org/login",     // https page opened in a web view
  *     "cookie": "session",                    // cookie whose presence means logged in
  *     "key": "login_cookies"                  // optional, preference key of the cookie header
@@ -50,6 +50,11 @@ import javax.annotation.Nullable;
  *   }
  * }
  * </pre>
+ *
+ * <p>Since API 1.4, a login may instead declare {@code "type": "token"} with an optional
+ * {@code key} (default {@code login_token}), {@code title} and {@code summary}. Token login
+ * needs no {@code url} or {@code cookie}; the host asks for a raw access token. The optional
+ * {@code title} and {@code summary} also apply to cookie login.</p>
  *
  * <p>The icon should be a square, single color image on a transparent background (at most
  * {@value #ICON_MAX_DIMENSION} px per side): hosts tint it like other icons.</p>
@@ -178,21 +183,40 @@ public final class PluginManifest {
         PluginLogin login = null;
         if (o.has("login")) {
             final JsonObject l = o.getObject("login");
-            final String url = requireString(l, "url");
-            if (!url.startsWith("https://")) {
-                throw new PluginException("login.url must be https");
+            final PluginLogin.Type type;
+            final String typeName = optionalString(l, "type");
+            try {
+                type = PluginLogin.Type.valueOf(
+                        (typeName == null ? "cookie" : typeName).toUpperCase(Locale.ROOT));
+            } catch (final IllegalArgumentException e) {
+                throw new PluginException("Unknown login.type: " + typeName, e);
             }
-            final String key = l.getString("key", PluginLogin.DEFAULT_KEY);
-            if (key.trim().isEmpty()) {
+            String url = null;
+            String cookie = null;
+            if (type == PluginLogin.Type.COOKIE) {
+                url = requireString(l, "url");
+                if (!url.startsWith("https://")) {
+                    throw new PluginException("login.url must be https");
+                }
+                cookie = requireString(l, "cookie");
+            }
+            final String declaredKey = optionalString(l, "key");
+            final String key = declaredKey != null ? declaredKey
+                    : type == PluginLogin.Type.TOKEN ? PluginLogin.DEFAULT_TOKEN_KEY
+                    : PluginLogin.DEFAULT_KEY;
+            if (key.trim().isEmpty() || key.equals(PluginLogin.OVERRIDE_ENABLED_KEY)
+                    || key.equals(PluginLogin.OVERRIDE_VALUE_KEY)
+                    || key.equals(PluginLogin.FUNCTIONS_KEY)) {
                 throw new PluginException("Invalid login.key");
             }
             final Object functions = l.get("functions");
             if (functions != null && !(functions instanceof JsonArray)) {
                 throw new PluginException("login.functions must be an array");
             }
-            login = new PluginLogin(url, requireString(l, "cookie"), key,
+            login = new PluginLogin(type, url, cookie, key,
                     functions == null ? Collections.emptyList()
-                            : parseOptions((JsonArray) functions, "login.functions"));
+                            : parseOptions((JsonArray) functions, "login.functions"),
+                    optionalString(l, "title"), optionalString(l, "summary"));
         }
 
         final PluginTheme theme = o.has("theme") ? PluginTheme.parse(o.getObject("theme")) : null;
@@ -303,6 +327,16 @@ public final class PluginManifest {
 
     public boolean isApiCompatible() {
         return isApiCompatible(apiMajor, apiMinor);
+    }
+
+    @Nullable
+    private static String optionalString(@Nonnull final JsonObject o, @Nonnull final String key)
+            throws PluginException {
+        final Object value = o.get(key);
+        if (value != null && !(value instanceof String)) {
+            throw new PluginException(key + " must be a string");
+        }
+        return (String) value;
     }
 
     @Nonnull
