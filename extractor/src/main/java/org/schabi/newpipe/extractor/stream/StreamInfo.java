@@ -2,7 +2,6 @@ package org.schabi.newpipe.extractor.stream;
 
 import org.schabi.newpipe.extractor.*;
 import org.schabi.newpipe.extractor.channel.StaffInfoItem;
-import org.schabi.newpipe.extractor.exceptions.ContentNotSupportedException;
 import org.schabi.newpipe.extractor.exceptions.ExtractionException;
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
 import org.schabi.newpipe.extractor.localization.DateWrapper;
@@ -55,12 +54,6 @@ public class StreamInfo extends Info {
 
     public StreamInfo() {
         super(-1, "", "", "", "");
-    }
-
-    public static class StreamExtractException extends ExtractionException {
-        StreamExtractException(final String message, final Throwable cause) {
-            super(message, cause);
-        }
     }
 
     public StreamInfo(final int serviceId, final String id, final String url, final String name) {
@@ -175,16 +168,16 @@ public class StreamInfo extends Info {
 
     private static void extractStreams(final StreamInfo streamInfo,
                                        final StreamExtractor extractor)
-            throws ExtractionException {
-        /* ---- Stream extraction goes here ---- */
-        // At least one type of stream has to be available, otherwise an exception will be thrown
-        // directly into the frontend.
+            throws ExtractionException, IOException {
+        // Only failures of playable sources can explain why no stream was available.
+        Exception firstFailure = null;
 
         long stageStartedAt = System.nanoTime();
         try {
             streamInfo.setDashMpdUrl(extractor.getDashMpdUrl());
         } catch (final Exception e) {
-            streamInfo.addError(new ExtractionException("Couldn't get DASH manifest", e));
+            firstFailure = e;
+            streamInfo.addError(e);
         }
         logPerformance(streamInfo.getId(), "streams.dash", stageStartedAt);
 
@@ -192,24 +185,28 @@ public class StreamInfo extends Info {
         try {
             streamInfo.setHlsUrl(extractor.getHlsUrl());
         } catch (final Exception e) {
-            streamInfo.addError(new ExtractionException("Couldn't get HLS manifest", e));
+            if (firstFailure == null) {
+                firstFailure = e;
+            }
+            streamInfo.addError(e);
         }
         logPerformance(streamInfo.getId(), "streams.hls", stageStartedAt);
 
         try {
             streamInfo.setManifestRequestHeaders(extractor.getManifestRequestHeaders());
         } catch (final Exception e) {
-            streamInfo.addError(new ExtractionException("Couldn't get manifest request headers", e));
+            streamInfo.addError(e);
         }
 
         /* Load and extract audio */
         stageStartedAt = System.nanoTime();
         try {
             streamInfo.setAudioStreams(extractor.getAudioStreams());
-        } catch (final ContentNotSupportedException e) {
-            throw e;
         } catch (final Exception e) {
-            streamInfo.addError(new ExtractionException("Couldn't get audio streams", e));
+            if (firstFailure == null) {
+                firstFailure = e;
+            }
+            streamInfo.addError(e);
         }
         logPerformance(streamInfo.getId(), "streams.audio", stageStartedAt);
 
@@ -218,7 +215,10 @@ public class StreamInfo extends Info {
         try {
             streamInfo.setVideoStreams(extractor.getVideoStreams());
         } catch (final Exception e) {
-            streamInfo.addError(new ExtractionException("Couldn't get video streams", e));
+            if (firstFailure == null) {
+                firstFailure = e;
+            }
+            streamInfo.addError(e);
         }
         logPerformance(streamInfo.getId(), "streams.video", stageStartedAt);
 
@@ -227,7 +227,7 @@ public class StreamInfo extends Info {
         try {
             streamInfo.setVideoOnlyStreams(extractor.getVideoOnlyStreams());
         } catch (final Exception e) {
-            streamInfo.addError(new ExtractionException("Couldn't get video only streams", e));
+            streamInfo.addError(e);
         }
         logPerformance(streamInfo.getId(), "streams.videoOnly", stageStartedAt);
 
@@ -245,13 +245,24 @@ public class StreamInfo extends Info {
         // Either audio, video or a manifest has to be available (videoOnly streams are optional).
         if (streamInfo.videoStreams.isEmpty() && streamInfo.audioStreams.isEmpty()
                 && streamInfo.dashMpdUrl.isEmpty() && streamInfo.hlsUrl.isEmpty()) {
-            final List<Throwable> errors = streamInfo.getErrors();
-            final StreamExtractException exception = new StreamExtractException(
-                    "Could not get any stream", errors.isEmpty() ? null : errors.get(0));
-            for (int i = 1; i < errors.size(); i++) {
-                exception.addSuppressed(errors.get(i));
+            if (firstFailure == null) {
+                firstFailure = new ParsingException("Could not get any stream");
             }
-            throw exception;
+            for (final Throwable error : streamInfo.getErrors()) {
+                if (error != firstFailure) {
+                    firstFailure.addSuppressed(error);
+                }
+            }
+            if (firstFailure instanceof IOException) {
+                throw (IOException) firstFailure;
+            }
+            if (firstFailure instanceof ExtractionException) {
+                throw (ExtractionException) firstFailure;
+            }
+            if (firstFailure instanceof RuntimeException) {
+                throw (RuntimeException) firstFailure;
+            }
+            throw new ParsingException("Could not get any stream", firstFailure);
         }
     }
 
