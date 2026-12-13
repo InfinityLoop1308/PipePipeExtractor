@@ -25,7 +25,7 @@ import javax.annotation.Nullable;
  *   "name": "MyService",                      // must equal StreamingService name
  *   "versionCode": 3,
  *   "versionName": "1.2.0",
- *   "apiVersion": "1.0",                      // major.minor of PipePipePlugin API
+ *   "apiVersion": "2.0",                      // major.minor of PipePipePlugin API
  *   "author": "Jane Doe",                     // shown as "by Jane Doe" in the plugin settings
  *   "entryClass": "org.example.myservice.MyServicePlugin",
  *   "legacyServiceId": 1,                     // optional, only for ex built-in services

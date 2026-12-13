@@ -84,7 +84,7 @@ public class NiconicoWatchDataCache {
                 } else if (response.responseBody().contains("地域と同じ地域からのみ視聴")) {
                     throw new GeographicRestrictionException("Sorry, this video can only be viewed in the same region where it was uploaded.");
                 } else if (response.responseBody().contains("この動画を視聴するにはログインが必要です。")) {
-                    throw new PaidContentException("This video requires login to view.");
+                    throw new NeedLoginException("This video requires login to view.");
                 }
                 throw new ContentNotAvailableException(page.select("p.fail-message").text());
             } else {

@@ -47,6 +47,7 @@ import javax.annotation.Nullable;
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.net.MalformedURLException;
+import java.net.SocketTimeoutException;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -93,7 +94,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
     private JsonObject configuredStreamingData;
     private String mwebHlsManifestUrl = EMPTY_STRING;
     @Nullable
-    private ContentNotAvailableException primaryPlayerError;
+    private ExtractionException primaryPlayerError;
     @Nullable
     private JsonArray androidReelFormats;
     @Nullable
@@ -894,7 +895,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
     }
 
     private void resolvePrimaryPlayerErrorWithAndroidReel(@Nonnull final String videoId)
-            throws ContentNotAvailableException {
+            throws ExtractionException {
         if (primaryPlayerError == null) {
             return;
         }
@@ -2343,7 +2344,8 @@ public class YoutubeStreamExtractor extends StreamExtractor {
     }
 
     private void awaitRequiredCalls(@Nonnull final CancellableCall[] calls,
-                                    final long timeoutSeconds) throws ExtractionException {
+                                    final long timeoutSeconds)
+            throws ExtractionException, SocketTimeoutException {
         final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
         try {
             for (final CancellableCall call : calls) {
@@ -2351,7 +2353,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                 if (remaining <= 0 || !call.await(remaining, TimeUnit.NANOSECONDS)) {
                     cancelCalls(calls);
                     throwIfErrors();
-                    throw new ExtractionException("YouTube requests timed out");
+                    throw new SocketTimeoutException("YouTube requests timed out");
                 }
             }
         } catch (final InterruptedException e) {
@@ -2380,8 +2382,9 @@ public class YoutubeStreamExtractor extends StreamExtractor {
             }
         }
         for (final Throwable error : recordedErrors) {
-            if (error instanceof ContentNotAvailableException) {
-                throw (ContentNotAvailableException) error;
+            if (error instanceof ContentNotAvailableException
+                    || error instanceof AccessRestrictedException) {
+                throw (ExtractionException) error;
             }
         }
         if (!recordedErrors.isEmpty()) {
@@ -2718,7 +2721,8 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                         playerCaptionsTracklistRenderer = configuredResponse.getObject("captions")
                                 .getObject("playerCaptionsTracklistRenderer");
                     }
-                } catch (final ContentNotAvailableException e) {
+                } catch (final ContentNotAvailableException | AccessRestrictedException e) {
+                    // Both playability failures are eligible for the Android Reel fallback.
                     primaryPlayerError = e;
                 } catch (final Exception e) {
                     addError(e);

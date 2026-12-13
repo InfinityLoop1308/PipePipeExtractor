@@ -2,7 +2,6 @@ package org.schabi.newpipe.extractor.stream;
 
 import org.schabi.newpipe.extractor.*;
 import org.schabi.newpipe.extractor.channel.StaffInfoItem;
-import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException;
 import org.schabi.newpipe.extractor.exceptions.ContentNotSupportedException;
 import org.schabi.newpipe.extractor.exceptions.ExtractionException;
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
@@ -117,47 +116,30 @@ public class StreamInfo extends Info {
         extractor.fetchPage();
         logPerformance(performanceId, "streamInfo.fetchPage", stageStartedAt);
         final StreamInfo streamInfo;
-        try {
-            stageStartedAt = System.nanoTime();
-            streamInfo = extractImportantData(extractor);
-            logPerformance(performanceId, "streamInfo.important", stageStartedAt);
-            stageStartedAt = System.nanoTime();
-            extractStreams(streamInfo, extractor);
-            logPerformance(performanceId, "streamInfo.streams", stageStartedAt);
-            stageStartedAt = System.nanoTime();
-            extractOptionalData(streamInfo, extractor);
-            logPerformance(performanceId, "streamInfo.optional", stageStartedAt);
-            if (sponsorBlockApiSettings != null) {
-                final long startTime = System.nanoTime();
-                try {
-                    sponsorBlockFinished.await(3, TimeUnit.SECONDS);
-                } catch (final InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-                final SponsorBlockSegment[] segments = sponsorBlockSegments.get();
-                if (segments != null) {
-                    streamInfo.setSponsorBlockSegments(segments);
-                }
-                logPerformance(performanceId, "sponsorBlock.wait", startTime);
+        stageStartedAt = System.nanoTime();
+        streamInfo = extractImportantData(extractor);
+        logPerformance(performanceId, "streamInfo.important", stageStartedAt);
+        stageStartedAt = System.nanoTime();
+        extractStreams(streamInfo, extractor);
+        logPerformance(performanceId, "streamInfo.streams", stageStartedAt);
+        stageStartedAt = System.nanoTime();
+        extractOptionalData(streamInfo, extractor);
+        logPerformance(performanceId, "streamInfo.optional", stageStartedAt);
+        if (sponsorBlockApiSettings != null) {
+            final long startTime = System.nanoTime();
+            try {
+                sponsorBlockFinished.await(3, TimeUnit.SECONDS);
+            } catch (final InterruptedException e) {
+                Thread.currentThread().interrupt();
             }
-            logPerformance(performanceId, "streamInfo.total", totalStartedAt);
-            return streamInfo;
-
-        } catch (final ExtractionException e) {
-            // Currently, YouTube does not distinguish between age restricted videos and videos
-            // blocked by country. This means that during the initialisation of the extractor, the
-            // extractor will assume that a video is age restricted while in reality it is blocked
-            // by country.
-            //
-            // We will now detect whether the video is blocked by country or not.
-
-            final String errorMessage = extractor.getErrorMessage();
-            if (isNullOrEmpty(errorMessage)) {
-                throw e;
-            } else {
-                throw new ContentNotAvailableException(errorMessage, e);
+            final SponsorBlockSegment[] segments = sponsorBlockSegments.get();
+            if (segments != null) {
+                streamInfo.setSponsorBlockSegments(segments);
             }
+            logPerformance(performanceId, "sponsorBlock.wait", startTime);
         }
+        logPerformance(performanceId, "streamInfo.total", totalStartedAt);
+        return streamInfo;
     }
 
     @Nonnull

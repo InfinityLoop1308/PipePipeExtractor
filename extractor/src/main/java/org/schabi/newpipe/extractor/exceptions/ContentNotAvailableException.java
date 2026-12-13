@@ -1,6 +1,6 @@
 package org.schabi.newpipe.extractor.exceptions;
 
-public class ContentNotAvailableException extends ParsingException {
+public class ContentNotAvailableException extends ExtractionException {
     public ContentNotAvailableException(final String message) {
         super(message);
     }

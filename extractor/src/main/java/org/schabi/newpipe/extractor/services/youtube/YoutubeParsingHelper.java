@@ -1186,7 +1186,8 @@ YoutubeParsingHelper {
 
     @Nonnull
     public static String getValidJsonResponseBody(@Nonnull final Response response)
-            throws ParsingException, MalformedURLException, AntiBotException {
+            throws ParsingException, ContentNotAvailableException, MalformedURLException,
+            AntiBotException {
         if (response.responseCode() == 404) {
             throw new ContentNotAvailableException("Not found"
                     + " (\"" + response.responseCode() + " " + response.responseMessage() + "\")");
@@ -2027,7 +2028,7 @@ YoutubeParsingHelper {
      * @throws ContentNotAvailableException if an alert is detected
      */
     public static void defaultAlertsCheck(@Nonnull final JsonObject initialData)
-            throws ParsingException {
+            throws ParsingException, ContentNotAvailableException {
         final JsonArray alerts = initialData.getArray("alerts");
         if (!isNullOrEmpty(alerts)) {
             final JsonObject alertRenderer = alerts.getObject(0).getObject("alertRenderer");

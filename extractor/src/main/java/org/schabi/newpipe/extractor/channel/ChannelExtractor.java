@@ -3,6 +3,7 @@ package org.schabi.newpipe.extractor.channel;
 import org.schabi.newpipe.extractor.Image;
 import org.schabi.newpipe.extractor.ListExtractor;
 import org.schabi.newpipe.extractor.StreamingService;
+import org.schabi.newpipe.extractor.exceptions.ContentNotSupportedException;
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
 import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler;
 import org.schabi.newpipe.extractor.stream.StreamInfoItem;
@@ -93,7 +94,8 @@ public abstract class ChannelExtractor extends ListExtractor<StreamInfoItem> {
     }
 
     @Nonnull
-    public List<ListLinkHandler> getTabs() throws ParsingException {
+    public List<ListLinkHandler> getTabs()
+            throws ParsingException, ContentNotSupportedException {
         return Collections.emptyList();
     }
 

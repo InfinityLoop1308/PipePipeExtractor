@@ -1,6 +1,6 @@
 package org.schabi.newpipe.extractor.exceptions;
 
-public class NeedLoginException extends ParsingException {
+public class NeedLoginException extends AccessRestrictedException {
 
     public NeedLoginException(String message) {
         super(message);

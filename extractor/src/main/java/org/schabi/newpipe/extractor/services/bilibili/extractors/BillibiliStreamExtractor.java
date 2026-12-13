@@ -471,10 +471,10 @@ public class BillibiliStreamExtractor extends StreamExtractor {
             try {
                 response = utils.getRiskCheckedBody(downloader.get("https://api.bilibili.com/pgc/view/web/season?"
                         + (type == 0 ? "season_id=" : "ep_id=") + getId().substring(2), getHeaders(getOriginalUrl())));
-            } catch (AntiBotException e) {
+            } catch (IOException | AntiBotException e) {
                 throw e;
             } catch (Exception e) {
-                throw new ContentNotAvailableException("Unknown reason");
+                throw new ExtractionException("Could not fetch season information", e);
             }
 
             try {

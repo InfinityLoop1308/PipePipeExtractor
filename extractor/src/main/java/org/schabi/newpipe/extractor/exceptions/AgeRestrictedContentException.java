@@ -1,6 +1,6 @@
 package org.schabi.newpipe.extractor.exceptions;
 
-public class AgeRestrictedContentException extends ContentNotAvailableException {
+public class AgeRestrictedContentException extends AccessRestrictedException {
     public AgeRestrictedContentException(final String message) {
         super(message);
     }

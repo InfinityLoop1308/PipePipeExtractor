@@ -450,7 +450,8 @@ public class YoutubeChannelExtractor extends ChannelExtractor {
 
     @Nonnull
     @Override
-    public List<ListLinkHandler> getTabs() throws ParsingException {
+    public List<ListLinkHandler> getTabs()
+            throws ParsingException, ContentNotSupportedException {
         getVideoTab();
         return tabs;
     }
@@ -654,7 +655,8 @@ public class YoutubeChannelExtractor extends ChannelExtractor {
     }
 
     @Nullable
-    private JsonObject getVideoTab() throws ParsingException {
+    private JsonObject getVideoTab()
+            throws ParsingException, ContentNotSupportedException {
         if (this.videoTab != null) {
             return this.videoTab;
         }
