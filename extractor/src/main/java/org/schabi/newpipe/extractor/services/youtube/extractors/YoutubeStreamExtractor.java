@@ -768,7 +768,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
 
     @Nonnull
     @Override
-    public String getHlsUrl() throws ParsingException {
+    public String getHlsUrl() throws IOException, ExtractionException {
         assertPageFetched();
 
         String hlsUrl = getManifestUrl(
@@ -787,23 +787,16 @@ public class YoutubeStreamExtractor extends StreamExtractor {
     }
 
     @Nonnull
-    private String deobfuscateManifestUrl(@Nonnull final String manifestUrl) throws ParsingException {
+    private String deobfuscateManifestUrl(@Nonnull final String manifestUrl) throws IOException, ExtractionException {
         final java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("/n/([^/]+)").matcher(manifestUrl);
         if (matcher.find()) {
             final String encryptedN = matcher.group(1);
-            try {
-                final String videoId = getId();
-                final YoutubeApiDecoder.BatchDecodeResult result =
-                        YoutubeJavaScriptPlayerManager.deobfuscateBatch(
-                                videoId,
-                                null,
-                                Collections.singletonList(encryptedN));
-                final String decryptedN = result.getNParameters().get(encryptedN);
-                if (decryptedN != null) {
-                    return manifestUrl.replace("/n/" + encryptedN, "/n/" + decryptedN);
-                }
-            } catch (final Exception e) {
-                throw new ParsingException("Could not deobfuscate manifest URL n parameter", e);
+            final YoutubeApiDecoder.BatchDecodeResult result =
+                    YoutubeJavaScriptPlayerManager.deobfuscateBatch(
+                            getId(), null, Collections.singletonList(encryptedN));
+            final String decryptedN = result.getNParameters().get(encryptedN);
+            if (decryptedN != null) {
+                return manifestUrl.replace("/n/" + encryptedN, "/n/" + decryptedN);
             }
         }
         return manifestUrl;
@@ -835,7 +828,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
      * This method collects all audio, video, and video-only streams,
      * then performs batch deobfuscation in one request.
      */
-    private void ensureStreamsAreCached() throws ExtractionException {
+    private void ensureStreamsAreCached() throws IOException, ExtractionException {
         if (streamsCached) {
             return;
         }
@@ -882,7 +875,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
             if (extractionError == null) {
                 throw new ParsingException("Could not get streams");
             }
-            throw new ParsingException("Could not get streams", extractionError);
+            throw propagateFailure(extractionError);
         }
         streamsCached = true;
     }
@@ -895,7 +888,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
     }
 
     private void resolvePrimaryPlayerErrorWithAndroidReel(@Nonnull final String videoId)
-            throws ExtractionException {
+            throws IOException, ExtractionException {
         if (primaryPlayerError == null) {
             return;
         }
@@ -922,7 +915,8 @@ public class YoutubeStreamExtractor extends StreamExtractor {
      * and {@code isUrl} is false. The client drives a {@code YoutubeSabrSession} from the videoId and
      * the selected itag to fetch media.</p>
      */
-    private void buildSabrStreams(@Nonnull final String videoId) {
+    private void buildSabrStreams(@Nonnull final String videoId)
+            throws IOException, ExtractionException {
         final YoutubeSabrInfo sabrInfo = buildSabrInfo(videoId);
         if (sabrInfo == null) {
             return;
@@ -992,7 +986,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                 Comparator.comparingInt(AudioStream::getBitrate).reversed());
     }
 
-    private void extractDirectFormats(@Nonnull final String videoId) throws ParsingException {
+    private void extractDirectFormats(@Nonnull final String videoId) throws IOException, ExtractionException {
         if (configuredStreamingData != null) {
             extractDirectFormatsFromArray(
                     videoId, configuredStreamingData.getArray(ADAPTIVE_FORMATS), configuredCpn,
@@ -1006,7 +1000,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                                                @Nullable final JsonArray formats,
                                                @Nonnull final String cpn,
                                                @Nonnull final Set<ItagItem.ItagType> allowedTypes)
-            throws ParsingException {
+            throws IOException, ExtractionException {
         if (formats == null) {
             return;
         }
@@ -1085,7 +1079,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
     }
 
     private void extractAndroidReelMuxedFormats(@Nonnull final String videoId)
-            throws ParsingException {
+            throws IOException, ExtractionException {
         if (androidReelFormats == null || androidReelCpn == null) {
             return;
         }
@@ -1178,7 +1172,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
 
     private void deobfuscateDirectUrls(@Nonnull final String videoId,
                                        @Nonnull final List<ItagInfo> itags)
-            throws ParsingException {
+            throws IOException, ExtractionException {
         final LinkedHashSet<String> signatures = new LinkedHashSet<>();
         final LinkedHashSet<String> throttling = new LinkedHashSet<>();
         for (final ItagInfo info : itags) {
@@ -1224,18 +1218,14 @@ public class YoutubeStreamExtractor extends StreamExtractor {
     }
 
     @Nullable
-    private YoutubeSabrInfo buildSabrInfo(@Nonnull final String videoId) {
+    private YoutubeSabrInfo buildSabrInfo(@Nonnull final String videoId)
+            throws IOException, ExtractionException {
         if (playerResponse == null) {
             return null;
         }
-        try {
-            return buildSabrInfoFromPlayerResponse(videoId, getSabrCpn(), playerResponse,
-                    playerResponseVisitorData, playerResponseClientVersion,
-                    playerResponsePoToken);
-        } catch (final Exception e) {
-            addError(e);
-            return null;
-        }
+        return buildSabrInfoFromPlayerResponse(videoId, getSabrCpn(), playerResponse,
+                playerResponseVisitorData, playerResponseClientVersion,
+                playerResponsePoToken);
     }
 
     /**
@@ -1292,7 +1282,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
             @Nonnull final String videoId,
             @Nonnull final String cpn,
             @Nonnull final JsonObject response,
-            @Nullable final String requestVisitorData) throws ExtractionException {
+            @Nullable final String requestVisitorData) throws IOException, ExtractionException {
         return buildSabrInfoFromPlayerResponse(videoId, cpn, response,
                 requestVisitorData, resolveSabrClientVersion(), null);
     }
@@ -1303,7 +1293,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
             @Nonnull final String cpn,
             @Nonnull final JsonObject response,
             @Nullable final String requestVisitorData,
-            @Nullable final String requestClientVersion) throws ExtractionException {
+            @Nullable final String requestClientVersion) throws IOException, ExtractionException {
         return buildSabrInfoFromPlayerResponse(videoId, cpn, response, requestVisitorData,
                 requestClientVersion, null);
     }
@@ -1315,7 +1305,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
             @Nonnull final JsonObject response,
             @Nullable final String requestVisitorData,
             @Nullable final String requestClientVersion,
-            @Nullable final byte[] poToken) throws ExtractionException {
+            @Nullable final byte[] poToken) throws IOException, ExtractionException {
         final String clientVersion = requestClientVersion == null || requestClientVersion.isEmpty()
                 ? resolveSabrClientVersion() : requestClientVersion;
         final JsonObject streamingData = response.getObject("streamingData");
@@ -1635,20 +1625,15 @@ public class YoutubeStreamExtractor extends StreamExtractor {
         }
     }
 
-    private void tryExtractHlsStreams(final String videoId) throws ExtractionException {
+    private void tryExtractHlsStreams(final String videoId) throws IOException, ExtractionException {
         final String hlsManifestUrl = getHlsManifestUrlFromStreamingData();
         if (hlsManifestUrl.isEmpty()) {
             return;
         }
 
-        try {
-            final String deobfuscatedUrl = deobfuscateManifestUrl(hlsManifestUrl);
-            final Response response = NewPipe.getDownloader().get(deobfuscatedUrl);
-            final String manifestContent = response.responseBody();
-            parseHlsMasterManifest(manifestContent, videoId);
-        } catch (final Exception e) {
-            throw new ParsingException("Could not extract HLS streams", e);
-        }
+        final String deobfuscatedUrl = deobfuscateManifestUrl(hlsManifestUrl);
+        final Response response = NewPipe.getDownloader().get(deobfuscatedUrl);
+        parseHlsMasterManifest(response.responseBody(), videoId);
     }
 
     @Nonnull
@@ -1873,19 +1858,19 @@ public class YoutubeStreamExtractor extends StreamExtractor {
     }
 
     @Override
-    public List<AudioStream> getAudioStreams() throws ExtractionException {
+    public List<AudioStream> getAudioStreams() throws IOException, ExtractionException {
         ensureStreamsAreCached();
         return cachedAudioStreams;
     }
 
     @Override
-    public List<VideoStream> getVideoStreams() throws ExtractionException {
+    public List<VideoStream> getVideoStreams() throws IOException, ExtractionException {
         ensureStreamsAreCached();
         return cachedVideoStreams;
     }
 
     @Override
-    public List<VideoStream> getVideoOnlyStreams() throws ExtractionException {
+    public List<VideoStream> getVideoOnlyStreams() throws IOException, ExtractionException {
         ensureStreamsAreCached();
         return cachedVideoOnlyStreams;
     }
@@ -2345,7 +2330,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
 
     private void awaitRequiredCalls(@Nonnull final CancellableCall[] calls,
                                     final long timeoutSeconds)
-            throws ExtractionException, SocketTimeoutException {
+            throws IOException, ExtractionException {
         final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
         try {
             for (final CancellableCall call : calls) {
@@ -2371,7 +2356,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
         }
     }
 
-    private void throwIfErrors() throws ExtractionException {
+    private void throwIfErrors() throws IOException, ExtractionException {
         final List<Throwable> recordedErrors;
         synchronized (errors) {
             recordedErrors = new ArrayList<>(errors);
@@ -2388,8 +2373,25 @@ public class YoutubeStreamExtractor extends StreamExtractor {
             }
         }
         if (!recordedErrors.isEmpty()) {
-            throw new ExtractionException(recordedErrors.get(0));
+            throw propagateFailure(recordedErrors.get(0));
         }
+    }
+
+    // Deferred failures must cross the same boundary as synchronous extractor calls.
+    private static ExtractionException propagateFailure(final Throwable failure) throws IOException {
+        if (failure instanceof ExtractionException) {
+            return (ExtractionException) failure;
+        }
+        if (failure instanceof IOException) {
+            throw (IOException) failure;
+        }
+        if (failure instanceof RuntimeException) {
+            throw (RuntimeException) failure;
+        }
+        if (failure instanceof Error) {
+            throw (Error) failure;
+        }
+        return new ExtractionException("YouTube request failed", failure);
     }
 
     private boolean hasSabrStreamingUrl() {

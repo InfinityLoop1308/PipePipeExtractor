@@ -52,7 +52,7 @@ public class NiconicoWatchDataCache {
 
     @Nonnull
     public JsonObject refreshAndGetWatchData(final Downloader downloader,
-                                             @Nonnull final String id) throws ExtractionException {
+                                             @Nonnull final String id) throws ExtractionException, IOException {
         if (lastId != null && lastId.equals(id)) {
             return watchData;
         }
@@ -61,18 +61,12 @@ public class NiconicoWatchDataCache {
         if(id.contains("live.nicovideo.jp")){
             url = id;
         }
-        try {
-            HashMap<String, List<String>> headers = new HashMap<>();
-            headers.put("User-Agent", Collections.singletonList("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"));
-            if(ServiceList.NicoNico.hasTokens()){
-                headers.put("Cookie", Collections.singletonList(ServiceList.NicoNico.getTokens()));
-            }
-            response = downloader.get(url, headers, NiconicoService.LOCALE);
-        } catch (final AntiBotException e) {
-            throw e;
-        } catch (final IOException e) {
-            throw new ExtractionException("Could not get response.", e);
+        final HashMap<String, List<String>> headers = new HashMap<>();
+        headers.put("User-Agent", Collections.singletonList("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"));
+        if (ServiceList.NicoNico.hasTokens()) {
+            headers.put("Cookie", Collections.singletonList(ServiceList.NicoNico.getTokens()));
         }
+        response = downloader.get(url, headers, NiconicoService.LOCALE);
         NiconicoServiceParsingHelper.throwIfBlocked(response);
         page = Jsoup.parse(response.responseBody());
         try {
@@ -104,7 +98,7 @@ public class NiconicoWatchDataCache {
                         : responseData;
             }
         } catch (JsonParserException e) {
-            throw new ParsingException("Failed to parse content");
+            throw new ParsingException("Failed to parse content", e);
         }
 
         if (watchData.getString("errorCode") != null && watchData.getString("errorCode").equals("FORBIDDEN")) { //TODO: also for other types such as member limited vids

@@ -457,7 +457,7 @@ public class BillibiliStreamExtractor extends StreamExtractor {
                         }
                 }
             } catch (JsonParserException e) {
-                throw new ExtractionException("Could not parse Bilibili live room info", e);
+                throw new ParsingException("Could not parse Bilibili live room info", e);
             }
             return;
         }
@@ -929,7 +929,7 @@ public class BillibiliStreamExtractor extends StreamExtractor {
 
     @Nonnull
     @Override
-    public List<Frameset> getFrames() throws ExtractionException {
+    public List<Frameset> getFrames() throws IOException, ExtractionException {
         if (getStreamType() == StreamType.LIVE_STREAM) {
             return Collections.emptyList();
         }
@@ -1003,8 +1003,8 @@ public class BillibiliStreamExtractor extends StreamExtractor {
 
             return result;
 
-        } catch (IOException | JsonParserException e) {
-            throw new ExtractionException("Failed to get video frames", e);
+        } catch (JsonParserException e) {
+            throw new ParsingException("Failed to parse video frames", e);
         }
     }
 }

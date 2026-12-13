@@ -71,7 +71,7 @@ public class BilibiliPlaylistExtractor extends PlaylistExtractor {
             try {
                 data = JsonParser.object().from(utils.getRiskCheckedBody(downloader.get(getLinkHandler().getUrl(), getHeaders(getRefererUrl()))));
             } catch (JsonParserException e) {
-                throw new ExtractionException("Failed to parse partition response", e);
+                throw new ParsingException("Failed to parse partition response", e);
             }
             return;
         }
@@ -94,7 +94,7 @@ public class BilibiliPlaylistExtractor extends PlaylistExtractor {
                 if (m > 0) currentMid = String.valueOf(m);
             }
         } catch (JsonParserException e) {
-            throw new ExtractionException("Failed to parse playlist response", e);
+            throw new ParsingException("Failed to parse playlist response", e);
         }
     }
 
@@ -176,7 +176,7 @@ public class BilibiliPlaylistExtractor extends PlaylistExtractor {
             try {
                 pageData = JsonParser.object().from(utils.getRiskCheckedBody(getDownloader().get(page.getUrl(), getHeaders(getRefererUrl())))).getObject("data");
             } catch (JsonParserException e) {
-                throw new ExtractionException("Failed to parse playlist page response", e);
+                throw new ParsingException("Failed to parse playlist page response", e);
             }
         }
         if (pageData == null) {

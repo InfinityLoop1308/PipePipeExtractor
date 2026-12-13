@@ -5,11 +5,13 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 import org.schabi.newpipe.extractor.NewPipe;
+import org.schabi.newpipe.extractor.exceptions.AntiBotException;
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
 import org.schabi.newpipe.extractor.localization.Localization;
 import org.schabi.newpipe.extractor.utils.Parser;
 
 import javax.annotation.Nonnull;
+import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.regex.Pattern;
@@ -62,7 +64,8 @@ final class YoutubeJavaScriptExtractor {
      * @throws ParsingException if the extraction of the player ID failed
      */
     @Nonnull
-    static String extractPlayerId(@Nonnull final String videoId) throws ParsingException {
+    static String extractPlayerId(@Nonnull final String videoId)
+            throws IOException, AntiBotException, ParsingException {
         // Use override if available
         if (OVERRIDE_PLAYER_HASH != null && !OVERRIDE_PLAYER_HASH.isEmpty()) {
             return OVERRIDE_PLAYER_HASH;
@@ -95,7 +98,10 @@ final class YoutubeJavaScriptExtractor {
                 if (OVERRIDE_PLAYER_HASH != null && !OVERRIDE_PLAYER_HASH.isEmpty()) {
                     return OVERRIDE_PLAYER_HASH;
                 }
-                throw new ParsingException("Could not extract player ID", ex);
+                if (ex != e) {
+                    ex.addSuppressed(e);
+                }
+                throw ex;
             }
         }
     }
@@ -111,7 +117,7 @@ final class YoutubeJavaScriptExtractor {
      */
     @Nonnull
     static String extractJavaScriptPlayerCode(@Nonnull final String videoId)
-            throws ParsingException {
+            throws IOException, AntiBotException, ParsingException {
         if (OVERRIDE_PLAYER_HASH != null && !OVERRIDE_PLAYER_HASH.isEmpty()) {
             final String playerJsUrl = String.format(BASE_JS_PLAYER_URL_FORMAT, OVERRIDE_PLAYER_HASH);
             try {
@@ -147,17 +153,11 @@ final class YoutubeJavaScriptExtractor {
     }
 
     @Nonnull
-    static String extractJavaScriptUrlWithIframeResource() throws ParsingException {
-        final String iframeUrl;
-        final String iframeContent;
-        try {
-            iframeUrl = "https://www.youtube.com/iframe_api";
-            iframeContent = NewPipe.getDownloader()
-                    .get(iframeUrl, Localization.DEFAULT)
-                    .responseBody();
-        } catch (final Exception e) {
-            throw new ParsingException("Could not fetch IFrame resource", e);
-        }
+    static String extractJavaScriptUrlWithIframeResource()
+            throws IOException, AntiBotException, ParsingException {
+        final String iframeContent = NewPipe.getDownloader()
+                .get("https://www.youtube.com/iframe_api", Localization.DEFAULT)
+                .responseBody();
 
         try {
             final String hash = Parser.matchGroup1(
@@ -171,17 +171,10 @@ final class YoutubeJavaScriptExtractor {
 
     @Nonnull
     static String extractJavaScriptUrlWithEmbedWatchPage(@Nonnull final String videoId)
-            throws ParsingException {
-        final String embedUrl;
-        final String embedPageContent;
-        try {
-            embedUrl = "https://www.youtube.com/embed/" + videoId;
-            embedPageContent = NewPipe.getDownloader()
-                    .get(embedUrl, Localization.DEFAULT)
-                    .responseBody();
-        } catch (final Exception e) {
-            throw new ParsingException("Could not fetch embedded watch page", e);
-        }
+            throws IOException, AntiBotException, ParsingException {
+        final String embedPageContent = NewPipe.getDownloader()
+                .get("https://www.youtube.com/embed/" + videoId, Localization.DEFAULT)
+                .responseBody();
 
         // Parse HTML response with jsoup and look at script elements first
         final Document doc = Jsoup.parse(embedPageContent);
@@ -221,13 +214,9 @@ final class YoutubeJavaScriptExtractor {
 
     @Nonnull
     private static String downloadJavaScriptCode(@Nonnull final String javaScriptPlayerUrl)
-            throws ParsingException {
-        try {
-            return NewPipe.getDownloader()
-                    .get(javaScriptPlayerUrl, Localization.DEFAULT)
-                    .responseBody();
-        } catch (final Exception e) {
-            throw new ParsingException("Could not get JavaScript base player's code", e);
-        }
+            throws IOException, AntiBotException {
+        return NewPipe.getDownloader()
+                .get(javaScriptPlayerUrl, Localization.DEFAULT)
+                .responseBody();
     }
 }
