@@ -5,7 +5,6 @@ import org.schabi.newpipe.extractor.search.filter.FilterItem;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.List;
-import org.schabi.newpipe.extractor.exceptions.ContentNotSupportedException;
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
 import org.schabi.newpipe.extractor.linkhandler.LinkHandler;
 import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler;
@@ -61,11 +60,12 @@ public final class YoutubePlaylistLinkHandlerFactory extends ListLinkHandlerFact
                     && Utils.getQueryValue(urlObj, "v") == null) {
                 // Video id can't be determined from the channel mix id.
                 // See YoutubeParsingHelper#extractVideoIdFromMixId
-                throw new ContentNotSupportedException(
-                        "Channel Mix without a video id are not supported");
+                throw new ParsingException("Channel Mix URL is missing the video ID");
             }
 
             return listID;
+        } catch (final ParsingException e) {
+            throw e;
         } catch (final Exception exception) {
             throw new ParsingException("Error could not parse URL: " + exception.getMessage(),
                     exception);
