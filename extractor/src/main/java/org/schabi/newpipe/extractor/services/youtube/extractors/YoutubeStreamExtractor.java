@@ -2712,11 +2712,10 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                     playerResponseClientVersion = requestInfo.clientInfo.clientVersion;
                     playerResponse = configuredResponse;
                     updateAvailableAt(configuredResponse);
-                    // Reel can recover a rejected playback attempt, even for an unknown status.
+                    // Any playability check failure is eligible for the Android Reel fallback.
                     try {
-                        checkPlayabilityStatus(configuredResponse.getObject("playabilityStatus"), videoId);
-                    } catch (final AntiBotException | ParsingException e) {
-                        throw e;
+                        checkPlayabilityStatus(
+                                configuredResponse.getObject("playabilityStatus"), videoId);
                     } catch (final ExtractionException e) {
                         primaryPlayerError = e;
                         return;
