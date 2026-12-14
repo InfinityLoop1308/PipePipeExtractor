@@ -10,7 +10,6 @@ import org.schabi.newpipe.extractor.StreamingService;
 import org.schabi.newpipe.extractor.channel.ChannelExtractor;
 import org.schabi.newpipe.extractor.downloader.Downloader;
 import org.schabi.newpipe.extractor.downloader.Response;
-import org.schabi.newpipe.extractor.exceptions.ContentNotSupportedException;
 import org.schabi.newpipe.extractor.exceptions.ExtractionException;
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
 import org.schabi.newpipe.extractor.linkhandler.ChannelTabs;
@@ -451,7 +450,7 @@ public class YoutubeChannelExtractor extends ChannelExtractor {
     @Nonnull
     @Override
     public List<ListLinkHandler> getTabs()
-            throws ParsingException, ContentNotSupportedException {
+            throws ParsingException {
         getVideoTab();
         return tabs;
     }
@@ -656,7 +655,7 @@ public class YoutubeChannelExtractor extends ChannelExtractor {
 
     @Nullable
     private JsonObject getVideoTab()
-            throws ParsingException, ContentNotSupportedException {
+            throws ParsingException {
         if (this.videoTab != null) {
             return this.videoTab;
         }
@@ -718,10 +717,6 @@ public class YoutubeChannelExtractor extends ChannelExtractor {
         }
 
         if (foundVideoTab == null) {
-            if (tabs.isEmpty()) {
-                throw new ContentNotSupportedException("This channel has no supported tabs");
-            }
-
             return null;
         }
 
