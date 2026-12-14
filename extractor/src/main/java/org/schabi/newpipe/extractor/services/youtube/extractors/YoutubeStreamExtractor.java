@@ -68,17 +68,7 @@ import static org.schabi.newpipe.extractor.utils.Utils.isNullOrEmpty;
 public class YoutubeStreamExtractor extends StreamExtractor {
     private JSONObject dislikeData;
     private JsonObject playerCaptionsTracklistRenderer;
-    /*//////////////////////////////////////////////////////////////////////////
-    // Exceptions
-    //////////////////////////////////////////////////////////////////////////*/
 
-    public static class DeobfuscateException extends ParsingException {
-        DeobfuscateException(final String message, final Throwable cause) {
-            super(message, cause);
-        }
-    }
-
-    /*////////////////////////////////////////////////////////////////////////*/
     public JsonObject playerResponse;
     @Nullable
     private String playerResponseVisitorData;
