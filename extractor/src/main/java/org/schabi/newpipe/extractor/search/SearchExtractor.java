@@ -14,12 +14,6 @@ import static org.schabi.newpipe.extractor.utils.Utils.isNullOrEmpty;
 
 public abstract class SearchExtractor extends ListExtractor<InfoItem> {
 
-    public static class NothingFoundException extends ExtractionException {
-        public NothingFoundException(final String message) {
-            super(message);
-        }
-    }
-
     public SearchExtractor(final StreamingService service, final SearchQueryHandler linkHandler) {
         super(service, linkHandler);
     }

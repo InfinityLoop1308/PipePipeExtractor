@@ -167,16 +167,12 @@ public class YoutubeSearchExtractor extends YoutubeBaseSearchExtractor {
     }
 
     private void collectStreamsFrom(final MultiInfoItemsCollector collector,
-                                    final JsonArray contents) throws NothingFoundException,
-            ParsingException {
+                                    final JsonArray contents) throws ParsingException {
         final TimeAgoParser timeAgoParser = getTimeAgoParser();
 
         for (final Object content : contents) {
             final JsonObject item = (JsonObject) content;
-            if (item.has("backgroundPromoRenderer")) {
-                throw new NothingFoundException(getTextFromObject(
-                        item.getObject("backgroundPromoRenderer").getObject("bodyText")));
-            } else if (item.has("videoRenderer")) {
+            if (item.has("videoRenderer")) {
                 collector.commit(new YoutubeStreamInfoItemExtractor(item
                         .getObject("videoRenderer"), timeAgoParser));
             } else if (item.has("channelRenderer")) {

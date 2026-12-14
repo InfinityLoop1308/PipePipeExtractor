@@ -26,7 +26,6 @@ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
 import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.isYoutubeServiceURL;
 import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.isYoutubeURL;
 
-import org.schabi.newpipe.extractor.exceptions.FoundAdException;
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
 import org.schabi.newpipe.extractor.linkhandler.LinkHandlerFactory;
 import org.schabi.newpipe.extractor.utils.Utils;
@@ -126,10 +125,6 @@ public final class YoutubeStreamLinkHandlerFactory extends LinkHandlerFactory {
 
         if (!Utils.isHTTP(url) || !(isYoutubeURL(url) || isYoutubeServiceURL(url)
                 || isHooktubeURL(url) || isInvidiousURL(url) || isY2ubeURL(url))) {
-            if (host.equalsIgnoreCase("googleads.g.doubleclick.net")) {
-                throw new FoundAdException("Error: found ad: " + urlString);
-            }
-
             throw new ParsingException("The URL is not a YouTube URL");
         }
 
@@ -239,12 +234,10 @@ public final class YoutubeStreamLinkHandlerFactory extends LinkHandlerFactory {
     }
 
     @Override
-    public boolean onAcceptUrl(final String url) throws FoundAdException {
+    public boolean onAcceptUrl(final String url) {
         try {
             getId(url);
             return true;
-        } catch (final FoundAdException fe) {
-            throw fe;
         } catch (final ParsingException e) {
             return false;
         }

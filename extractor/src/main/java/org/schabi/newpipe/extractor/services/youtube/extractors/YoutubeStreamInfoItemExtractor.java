@@ -173,12 +173,6 @@ public class YoutubeStreamInfoItemExtractor implements StreamInfoItemExtractor {
     }
 
     @Override
-    public boolean isAd() throws ParsingException {
-        return isPremium() || getName().equals("[Private video]")
-                || getName().equals("[Deleted video]");
-    }
-
-    @Override
     public String getUrl() throws ParsingException {
         try {
             String videoId = videoInfo.getString("videoId");

@@ -47,11 +47,6 @@ public class NiconicoLiveHistoryInfoItemExtractor implements StreamInfoItemExtra
     }
 
     @Override
-    public boolean isAd() throws ParsingException {
-        return false;
-    }
-
-    @Override
     public long getDuration() throws ParsingException {
         if (getStreamType() == StreamType.LIVE_STREAM) {
             return -1;

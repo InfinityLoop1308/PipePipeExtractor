@@ -61,11 +61,6 @@ public class YoutubeMusicSongOrVideoInfoItemExtractor implements StreamInfoItemE
     }
 
     @Override
-    public boolean isAd() {
-        return false;
-    }
-
-    @Override
     public long getDuration() throws ParsingException {
         final String duration = descriptionElements.getObject(descriptionElements.size() - 1)
                 .getString("text");

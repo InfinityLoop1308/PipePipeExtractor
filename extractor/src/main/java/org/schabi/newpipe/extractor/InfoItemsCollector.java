@@ -2,7 +2,6 @@ package org.schabi.newpipe.extractor;
 
 import org.schabi.newpipe.extractor.utils.ServiceScopedId;
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem;
-import org.schabi.newpipe.extractor.exceptions.FoundAdException;
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
@@ -115,8 +114,6 @@ public abstract class InfoItemsCollector<I extends InfoItem, E extends InfoItemE
     public void commit(final E extractor) {
         try {
             addItem(extract(extractor));
-        } catch (final FoundAdException ae) {
-            // found an ad. Maybe a debug line could be placed here
         } catch (final ParsingException e) {
             addError(e);
         }
