@@ -2471,7 +2471,8 @@ public class YoutubeStreamExtractor extends StreamExtractor {
             throw new VideoNotReleaseException(reason);
         }
 
-        throw new ContentNotAvailableException("Got error: \"" + reason + "\"");
+        throw new ExtractionException("Unrecognized YouTube playability status: " + status
+                + ", reason: " + reason);
     }
 
     private CancellableCall fetchMwebJsonPlayer(@Nonnull final ContentCountry contentCountry,
@@ -2711,8 +2712,15 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                     playerResponseClientVersion = requestInfo.clientInfo.clientVersion;
                     playerResponse = configuredResponse;
                     updateAvailableAt(configuredResponse);
-                    checkPlayabilityStatus(
-                            configuredResponse.getObject("playabilityStatus"), videoId);
+                    // Reel can recover a rejected playback attempt, even for an unknown status.
+                    try {
+                        checkPlayabilityStatus(configuredResponse.getObject("playabilityStatus"), videoId);
+                    } catch (final AntiBotException | ParsingException e) {
+                        throw e;
+                    } catch (final ExtractionException e) {
+                        primaryPlayerError = e;
+                        return;
+                    }
                     if (isPlayerResponseNotValid(configuredResponse, videoId)) {
                         throw new ExtractionException(
                                 "visionos player response is not valid");
@@ -2723,9 +2731,6 @@ public class YoutubeStreamExtractor extends StreamExtractor {
                         playerCaptionsTracklistRenderer = configuredResponse.getObject("captions")
                                 .getObject("playerCaptionsTracklistRenderer");
                     }
-                } catch (final ContentNotAvailableException | AccessRestrictedException e) {
-                    // Both playability failures are eligible for the Android Reel fallback.
-                    primaryPlayerError = e;
                 } catch (final Exception e) {
                     addError(e);
                 }

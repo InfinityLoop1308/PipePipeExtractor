@@ -81,7 +81,14 @@ public class NiconicoWatchDataCache {
                     // This login prompt can hide a paywall that appears after sign-in.
                     throw new PaidContentException("This video requires paid access after login.");
                 }
-                throw new ContentNotAvailableException(page.select("p.fail-message").text());
+                final String message = page.select("p.fail-message").text();
+                if (message.isEmpty()) {
+                    throw new ParsingException("Missing Niconico server-response metadata");
+                }
+                if (message.contains("削除されました") || message.contains("動画が見つかりません")) {
+                    throw new ContentNotAvailableException(message);
+                }
+                throw new ExtractionException("Niconico watch page error: " + message);
             } else {
                 watchDataType = WatchDataType.GUEST;
             }
@@ -102,13 +109,14 @@ public class NiconicoWatchDataCache {
         }
 
         if (watchData.getString("errorCode") != null && watchData.getString("errorCode").equals("FORBIDDEN")) { //TODO: also for other types such as member limited vids
-            switch (watchData.getString("reasonCode")) {
+            switch (watchData.getString("reasonCode", "")) {
                 case "DOMESTIC_VIDEO":
                     throw new GeographicRestrictionException("This video is only available in Japan");
                 case "HARMFUL_VIDEO":
                     throw new NeedLoginException("This content need an account to view");
                 default:
-                    throw new ContentNotAvailableException(watchData.getString("reasonCode"));
+                    throw new AccessRestrictedException("Niconico access forbidden: "
+                            + watchData.getString("reasonCode", "unknown"));
             }
         } else if ("PAYMENT_PREVIEW_SUPPORTED".equals(watchData.getString("okReason"))) {
             final JsonObject payment = watchData.getObject("payment");

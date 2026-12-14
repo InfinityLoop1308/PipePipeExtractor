@@ -10,12 +10,13 @@ import org.jsoup.nodes.Document;
 import org.schabi.newpipe.extractor.*;
 import org.schabi.newpipe.extractor.downloader.Downloader;
 import org.schabi.newpipe.extractor.downloader.Response;
+import org.schabi.newpipe.extractor.exceptions.AccessRestrictedException;
 import org.schabi.newpipe.extractor.exceptions.AntiBotException;
-import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException;
 import org.schabi.newpipe.extractor.exceptions.ExtractionException;
 import org.schabi.newpipe.extractor.exceptions.LiveNotStartException;
 import org.schabi.newpipe.extractor.exceptions.PaidContentException;
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
+import org.schabi.newpipe.extractor.exceptions.PrivateContentException;
 import org.schabi.newpipe.extractor.linkhandler.LinkHandler;
 import org.schabi.newpipe.extractor.services.niconico.M3U8Parser;
 import org.schabi.newpipe.extractor.services.niconico.NicoWebSocketClient;
@@ -272,9 +273,9 @@ public class NiconicoStreamExtractor extends StreamExtractor {
         } while (TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startTime) <= 10);
         webSocketClient.close();
         if (responseBody.contains("フォロワー限定")) {
-            throw new ContentNotAvailableException("The live is for followers only");
+            throw new AccessRestrictedException("The live is for followers only");
         } else if (responseBody.contains("非公開")) {
-            throw new ContentNotAvailableException("タイムシフト非公開番組です");
+            throw new PrivateContentException("タイムシフト非公開番組です");
         } else if (responseBody.contains("会員無料")) {
             throw new PaidContentException("Only available for premium users");
         }
