@@ -221,6 +221,12 @@ public final class PluginManifest {
 
         final PluginTheme theme = o.has("theme") ? PluginTheme.parse(o.getObject("theme")) : null;
 
+        final Object legacyId = o.get("legacyServiceId");
+        if (o.has("legacyServiceId") && (!(legacyId instanceof Integer || legacyId instanceof Long)
+                || ((Number) legacyId).longValue() < 1 || ((Number) legacyId).longValue() > 4)) {
+            throw new PluginException("legacyServiceId must be an integer from 1 to 4");
+        }
+
         return new PluginManifest(
                 pluginId,
                 requireString(o, "name"),
