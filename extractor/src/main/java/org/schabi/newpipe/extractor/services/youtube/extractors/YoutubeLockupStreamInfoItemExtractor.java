@@ -578,11 +578,6 @@ public class YoutubeLockupStreamInfoItemExtractor implements StreamInfoItemExtra
         return null;
     }
 
-    @Override
-    public boolean isAd() throws ParsingException {
-        return false;
-    }
-
     @Nullable
     @Override
     public String getShortDescription() throws ParsingException {

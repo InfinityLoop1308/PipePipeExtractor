@@ -209,17 +209,17 @@ public final class YoutubeChannelHelper {
      * Assert that a channel JSON response does not contain an {@code error} JSON object.
      *
      * @param jsonResponse a channel JSON response
-     * @throws ContentNotAvailableException if the channel was not found
+     * @throws ExtractionException if the service rejected the channel request
      */
     private static void checkIfChannelResponseIsValid(@Nonnull final JsonObject jsonResponse)
-            throws ContentNotAvailableException {
+            throws ExtractionException {
         if (!isNullOrEmpty(jsonResponse.getObject("error"))) {
             final JsonObject errorJsonObject = jsonResponse.getObject("error");
             final int errorCode = errorJsonObject.getInt("code");
             if (errorCode == 404) {
                 throw new ContentNotAvailableException("This channel doesn't exist.");
             } else {
-                throw new ContentNotAvailableException("Got error:\""
+                throw new ExtractionException("Channel request failed (" + errorCode + "): \""
                         + errorJsonObject.getString("status") + "\": "
                         + errorJsonObject.getString("message"));
             }

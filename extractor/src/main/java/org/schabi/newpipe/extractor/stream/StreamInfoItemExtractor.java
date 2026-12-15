@@ -39,16 +39,6 @@ public interface StreamInfoItemExtractor extends InfoItemExtractor {
     StreamType getStreamType() throws ParsingException;
 
     /**
-     * Check if the stream is an ad.
-     *
-     * @return {@code true} if the stream is an ad.
-     * @throws ParsingException thrown if there is an error in the extraction
-     */
-    default boolean isAd() throws ParsingException {
-        return false;
-    }
-
-    /**
      * Get the stream duration in seconds
      *
      * @return the stream duration in seconds

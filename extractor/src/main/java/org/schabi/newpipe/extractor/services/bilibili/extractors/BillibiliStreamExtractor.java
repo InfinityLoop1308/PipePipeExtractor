@@ -383,15 +383,35 @@ public class BillibiliStreamExtractor extends StreamExtractor {
         return StreamType.VIDEO_STREAM;
     }
 
-    private JsonObject parseVideoMetadata(final String response) {
+    private static void checkVideoResponse(final JsonObject response) throws ExtractionException {
+        if (!response.isNumber("code")) {
+            throw new ParsingException("Missing Bilibili video response code");
+        }
+        final int code = response.getInt("code");
+        if (code == 0) {
+            return;
+        }
+        final String message = response.getString("message", "");
+        if (code == -404) {
+            throw new ContentNotAvailableException("Bilibili video not found: " + message);
+        }
+        if (message.contains("地区")) {
+            throw new GeographicRestrictionException(message);
+        }
+        throw new ExtractionException("Bilibili video request failed (" + code + "): " + message);
+    }
+
+    private JsonObject parseVideoMetadata(final String response) throws ExtractionException {
         try {
             final JsonObject responseJson = JsonParser.object().from(response);
-            if (responseJson.getInt("code") != 0) {
-                return null;
+            checkVideoResponse(responseJson);
+            final JsonObject data = responseJson.getObject("data");
+            if (data == null || data.isEmpty()) {
+                throw new ParsingException("Missing Bilibili video metadata");
             }
-            return responseJson.getObject("data");
-        } catch (JsonParserException e) {
-            return null;
+            return data;
+        } catch (final JsonParserException e) {
+            throw new ParsingException("Could not parse Bilibili video metadata", e);
         }
     }
 
@@ -426,6 +446,9 @@ public class BillibiliStreamExtractor extends StreamExtractor {
                             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
                             .toEpochSecond(ZoneOffset.ofHours(8)));
                 }
+                if (!watch.isNumber("live_status")) {
+                    throw new ParsingException("Missing Bilibili live status");
+                }
                 switch (watch.getInt("live_status")) {
                     case 0:
                         throw new LiveNotStartException("Live is not started.");
@@ -457,7 +480,7 @@ public class BillibiliStreamExtractor extends StreamExtractor {
                         }
                 }
             } catch (JsonParserException e) {
-                throw new ExtractionException("Could not parse Bilibili live room info", e);
+                throw new ParsingException("Could not parse Bilibili live room info", e);
             }
             return;
         }
@@ -471,10 +494,10 @@ public class BillibiliStreamExtractor extends StreamExtractor {
             try {
                 response = utils.getRiskCheckedBody(downloader.get("https://api.bilibili.com/pgc/view/web/season?"
                         + (type == 0 ? "season_id=" : "ep_id=") + getId().substring(2), getHeaders(getOriginalUrl())));
-            } catch (AntiBotException e) {
+            } catch (IOException | AntiBotException e) {
                 throw e;
             } catch (Exception e) {
-                throw new ContentNotAvailableException("Unknown reason");
+                throw new ExtractionException("Could not fetch season information", e);
             }
 
             try {
@@ -517,11 +540,6 @@ public class BillibiliStreamExtractor extends StreamExtractor {
             final String response = utils.getRiskCheckedBody(
                     downloader.get(metadataUrl, metadataHeaders));
             watch = parseVideoMetadata(response);
-
-            if (watch == null) {
-                throw new ContentNotAvailableException(
-                        "Could not get Bilibili video metadata");
-            }
 
             page = BilibiliStreamPageParser.pageForUrl(watch, getLinkHandler().getUrl());
             cid = page.getLong("cid");
@@ -611,17 +629,7 @@ public class BillibiliStreamExtractor extends StreamExtractor {
         String response = utils.getRiskCheckedBody(getDownloader().get(finalUrl, headers));
         try {
             playData = JsonParser.object().from(response);
-            switch (playData.getInt("code")) {
-                case 0:
-                    break;
-                case -10403:
-                default:
-                    String message = playData.getString("message");
-                    if (message.contains("地区")) {
-                        throw new GeographicRestrictionException(message);
-                    }
-                    throw new ContentNotAvailableException(message);
-            }
+            checkVideoResponse(playData);
             JsonObject dataParentObject = (isPremiumContent == 1 ? playData.getObject("result").getObject("video_info") : playData.getObject("data"));
             dataObject = dataParentObject.getObject("dash");
             if (dataObject.size() == 0) {
@@ -929,7 +937,7 @@ public class BillibiliStreamExtractor extends StreamExtractor {
 
     @Nonnull
     @Override
-    public List<Frameset> getFrames() throws ExtractionException {
+    public List<Frameset> getFrames() throws IOException, ExtractionException {
         if (getStreamType() == StreamType.LIVE_STREAM) {
             return Collections.emptyList();
         }
@@ -1003,8 +1011,8 @@ public class BillibiliStreamExtractor extends StreamExtractor {
 
             return result;
 
-        } catch (IOException | JsonParserException e) {
-            throw new ExtractionException("Failed to get video frames", e);
+        } catch (JsonParserException e) {
+            throw new ParsingException("Failed to parse video frames", e);
         }
     }
 }

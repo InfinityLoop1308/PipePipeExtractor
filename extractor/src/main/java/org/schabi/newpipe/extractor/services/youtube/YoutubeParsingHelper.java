@@ -1186,10 +1186,10 @@ YoutubeParsingHelper {
 
     @Nonnull
     public static String getValidJsonResponseBody(@Nonnull final Response response)
-            throws ParsingException, MalformedURLException, AntiBotException {
+            throws ExtractionException, MalformedURLException {
         if (response.responseCode() == 404) {
-            throw new ContentNotAvailableException("Not found"
-                    + " (\"" + response.responseCode() + " " + response.responseMessage() + "\")");
+            // Shared by search, player and other APIs: a missing endpoint is not missing content.
+            throw new ExtractionException("YouTube API returned HTTP 404: " + response.responseMessage());
         }
 
         final String responseBody = response.responseBody();
@@ -1202,7 +1202,7 @@ YoutubeParsingHelper {
         if (latestUrl.getHost().equalsIgnoreCase("www.youtube.com")) {
             final String path = latestUrl.getPath();
             if (path.equalsIgnoreCase("/oops") || path.equalsIgnoreCase("/error")) {
-                throw new ContentNotAvailableException("Content unavailable");
+                throw new ExtractionException("YouTube redirected the API request to " + path);
             }
         }
 
@@ -2024,21 +2024,23 @@ YoutubeParsingHelper {
      * </p>
      *
      * @param initialData the object which will be checked if an alert is present
-     * @throws ContentNotAvailableException if an alert is detected
+     * @throws ExtractionException if an error alert is detected
      */
     public static void defaultAlertsCheck(@Nonnull final JsonObject initialData)
-            throws ParsingException {
+            throws ExtractionException {
         final JsonArray alerts = initialData.getArray("alerts");
         if (!isNullOrEmpty(alerts)) {
             final JsonObject alertRenderer = alerts.getObject(0).getObject("alertRenderer");
             final String alertText = getTextFromObject(alertRenderer.getObject("text"));
             final String alertType = alertRenderer.getString("type", "");
             if (alertType.equalsIgnoreCase("ERROR")) {
-                if (alertText != null && alertText.contains("siteshi kasitholakali")) {
+                if (alertText != null && (alertText.contains("siteshi kasitholakali")
+                        || alertText.contains("This channel is unavailable"))) {
                     throw new ContentNotAvailableException(
                             "Got error: \"This channel is unavailable.\"");
                 }
-                if (alertText != null && alertText.contains("siteshi asikho")) {
+                if (alertText != null && (alertText.contains("siteshi asikho")
+                        || alertText.contains("This channel does not exist"))) {
                     throw new ContentNotAvailableException(
                             "Got error: \"This channel does not exist.\"");
                 }
@@ -2074,7 +2076,7 @@ YoutubeParsingHelper {
                         throw new AccountTerminatedException(alertText);
                     }
                 }
-                throw new ContentNotAvailableException("Got error: \"" + alertText + "\"");
+                throw new ExtractionException("YouTube error alert: " + alertText);
             }
         }
     }
@@ -2281,7 +2283,7 @@ YoutubeParsingHelper {
                 if (errorCode == 404) {
                     throw new ContentNotAvailableException("This channel doesn't exist.");
                 } else {
-                    throw new ContentNotAvailableException("Got error:\""
+                    throw new ExtractionException("Channel URL resolution failed (" + errorCode + "): \""
                             + errorJsonObject.getString("status") + "\": "
                             + errorJsonObject.getString("message"));
                 }
@@ -2362,8 +2364,8 @@ YoutubeParsingHelper {
                 } else if (errorCode == 500) {
                     throw new ParsingException(errorJsonObject.getString("status") + "\": "
                             + errorJsonObject.getString("message"));
-                }else {
-                    throw new ContentNotAvailableException("Got error:\""
+                } else {
+                    throw new ExtractionException("Channel request failed (" + errorCode + "): \""
                             + errorJsonObject.getString("status") + "\": "
                             + errorJsonObject.getString("message"));
                 }

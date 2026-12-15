@@ -52,7 +52,7 @@ public class NiconicoWatchDataCache {
 
     @Nonnull
     public JsonObject refreshAndGetWatchData(final Downloader downloader,
-                                             @Nonnull final String id) throws ExtractionException {
+                                             @Nonnull final String id) throws ExtractionException, IOException {
         if (lastId != null && lastId.equals(id)) {
             return watchData;
         }
@@ -61,18 +61,12 @@ public class NiconicoWatchDataCache {
         if(id.contains("live.nicovideo.jp")){
             url = id;
         }
-        try {
-            HashMap<String, List<String>> headers = new HashMap<>();
-            headers.put("User-Agent", Collections.singletonList("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"));
-            if(ServiceList.NicoNico.hasTokens()){
-                headers.put("Cookie", Collections.singletonList(ServiceList.NicoNico.getTokens()));
-            }
-            response = downloader.get(url, headers, NiconicoService.LOCALE);
-        } catch (final AntiBotException e) {
-            throw e;
-        } catch (final IOException e) {
-            throw new ExtractionException("Could not get response.", e);
+        final HashMap<String, List<String>> headers = new HashMap<>();
+        headers.put("User-Agent", Collections.singletonList("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"));
+        if (ServiceList.NicoNico.hasTokens()) {
+            headers.put("Cookie", Collections.singletonList(ServiceList.NicoNico.getTokens()));
         }
+        response = downloader.get(url, headers, NiconicoService.LOCALE);
         NiconicoServiceParsingHelper.throwIfBlocked(response);
         page = Jsoup.parse(response.responseBody());
         try {
@@ -84,9 +78,17 @@ public class NiconicoWatchDataCache {
                 } else if (response.responseBody().contains("地域と同じ地域からのみ視聴")) {
                     throw new GeographicRestrictionException("Sorry, this video can only be viewed in the same region where it was uploaded.");
                 } else if (response.responseBody().contains("この動画を視聴するにはログインが必要です。")) {
-                    throw new PaidContentException("This video requires login to view.");
+                    // This login prompt can hide a paywall that appears after sign-in.
+                    throw new PaidContentException("This video requires paid access after login.");
                 }
-                throw new ContentNotAvailableException(page.select("p.fail-message").text());
+                final String message = page.select("p.fail-message").text();
+                if (message.isEmpty()) {
+                    throw new ParsingException("Missing Niconico server-response metadata");
+                }
+                if (message.contains("削除されました") || message.contains("動画が見つかりません")) {
+                    throw new ContentNotAvailableException(message);
+                }
+                throw new ExtractionException("Niconico watch page error: " + message);
             } else {
                 watchDataType = WatchDataType.GUEST;
             }
@@ -103,17 +105,18 @@ public class NiconicoWatchDataCache {
                         : responseData;
             }
         } catch (JsonParserException e) {
-            throw new ParsingException("Failed to parse content");
+            throw new ParsingException("Failed to parse content", e);
         }
 
         if (watchData.getString("errorCode") != null && watchData.getString("errorCode").equals("FORBIDDEN")) { //TODO: also for other types such as member limited vids
-            switch (watchData.getString("reasonCode")) {
+            switch (watchData.getString("reasonCode", "")) {
                 case "DOMESTIC_VIDEO":
                     throw new GeographicRestrictionException("This video is only available in Japan");
                 case "HARMFUL_VIDEO":
                     throw new NeedLoginException("This content need an account to view");
                 default:
-                    throw new ContentNotAvailableException(watchData.getString("reasonCode"));
+                    throw new AccessRestrictedException("Niconico access forbidden: "
+                            + watchData.getString("reasonCode", "unknown"));
             }
         } else if ("PAYMENT_PREVIEW_SUPPORTED".equals(watchData.getString("okReason"))) {
             final JsonObject payment = watchData.getObject("payment");

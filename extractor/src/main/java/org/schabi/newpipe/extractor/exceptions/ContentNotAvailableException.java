@@ -1,6 +1,7 @@
 package org.schabi.newpipe.extractor.exceptions;
 
-public class ContentNotAvailableException extends ParsingException {
+/** The service identifies the requested content as unavailable, not just a failed request. */
+public class ContentNotAvailableException extends ExtractionException {
     public ContentNotAvailableException(final String message) {
         super(message);
     }

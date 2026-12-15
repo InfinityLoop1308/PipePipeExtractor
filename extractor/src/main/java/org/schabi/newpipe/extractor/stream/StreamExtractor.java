@@ -347,7 +347,7 @@ public abstract class StreamExtractor extends Extractor {
      * @return The Url to the hls stream or an empty string if not available.
      */
     @Nonnull
-    public String getHlsUrl() throws ParsingException {
+    public String getHlsUrl() throws IOException, ExtractionException {
         return "";
     }
 
@@ -464,7 +464,7 @@ public abstract class StreamExtractor extends Extractor {
      * for specified stream
      */
     @Nonnull
-    public List<Frameset> getFrames() throws ExtractionException {
+    public List<Frameset> getFrames() throws IOException, ExtractionException {
         return Collections.emptyList();
     }
 

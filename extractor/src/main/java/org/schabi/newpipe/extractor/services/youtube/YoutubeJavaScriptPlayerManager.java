@@ -74,7 +74,7 @@ public final class YoutubeJavaScriptPlayerManager {
      */
     @Nonnull
     public static Integer getSignatureTimestamp(@Nonnull final String videoId)
-            throws ParsingException {
+            throws IOException, AntiBotException, ParsingException {
         final long startedAtNanos = System.nanoTime();
         final int signatureTimestamp = getPlayerMetadata(videoId).signatureTimestamp;
         logPerformance(videoId, "ejs.signatureTimestamp", startedAtNanos);
@@ -93,12 +93,12 @@ public final class YoutubeJavaScriptPlayerManager {
      *                            spoof better official YouTube clients)
      * @param obfuscatedSignature the obfuscated signature of a streaming URL
      * @return the deobfuscated signature
-     * @throws ParsingException if the extraction of the player ID or the API call failed
+     * @throws ParsingException if the response cannot be decoded
      */
     @Nonnull
     public static String deobfuscateSignature(@Nonnull final String videoId,
                                               @Nonnull final String obfuscatedSignature)
-            throws ParsingException {
+            throws IOException, AntiBotException, ParsingException {
         return YoutubeApiDecoder.decodeSignature(
                 getPlayerMetadata(videoId).playerId, obfuscatedSignature);
     }
@@ -122,12 +122,12 @@ public final class YoutubeJavaScriptPlayerManager {
      * @param streamingUrl a streaming URL
      * @return the original streaming URL if it has no throttling parameter or a URL with a
      * deobfuscated throttling parameter
-     * @throws ParsingException if the extraction of the player ID or the API call failed
+     * @throws ParsingException if the response cannot be decoded
      */
     @Nonnull
     public static String getUrlWithThrottlingParameterDeobfuscated(
             @Nonnull final String videoId,
-            @Nonnull final String streamingUrl) throws ParsingException {
+            @Nonnull final String streamingUrl) throws IOException, AntiBotException, ParsingException {
         final String obfuscatedThrottlingParameter =
                 getThrottlingParameterFromStreamingUrl(streamingUrl);
         // If the throttling parameter is not present, return the original streaming URL
@@ -187,13 +187,13 @@ public final class YoutubeJavaScriptPlayerManager {
      * @param signatures       list of obfuscated signatures to decode (can be null or empty)
      * @param throttlingParams list of obfuscated throttling parameters to decode (can be null or empty)
      * @return a BatchDecodeResult containing decoded signatures and throttling parameters
-     * @throws ParsingException if the extraction of the player ID or the API call failed
+     * @throws ParsingException if the response cannot be decoded
      */
     @Nonnull
     public static YoutubeApiDecoder.BatchDecodeResult deobfuscateBatch(
             @Nonnull final String videoId,
             @Nullable final List<String> signatures,
-            @Nullable final List<String> throttlingParams) throws ParsingException {
+            @Nullable final List<String> throttlingParams) throws IOException, AntiBotException, ParsingException {
         final String playerId = getPlayerMetadata(videoId).playerId;
         final long startedAtNanos = System.nanoTime();
         final YoutubeApiDecoder.BatchDecodeResult result = YoutubeApiDecoder.decodeBatch(
@@ -217,7 +217,7 @@ public final class YoutubeJavaScriptPlayerManager {
      */
     @Nonnull
     private static PlayerMetadata getPlayerMetadata(@Nonnull final String videoId)
-            throws ParsingException {
+            throws IOException, AntiBotException, ParsingException {
         final PlayerMetadata currentMetadata = playerMetadata;
         if (currentMetadata != null && !currentMetadata.isExpired()) {
             return currentMetadata;
@@ -233,7 +233,7 @@ public final class YoutubeJavaScriptPlayerManager {
                         System.currentTimeMillis() + PLAYER_METADATA_TTL_MILLIS);
                 logPerformance(videoId, "ejs.playerMetadata.local", startedAtNanos);
                 return playerMetadata;
-            } catch (final ParsingException e) {
+            } catch (final IOException | AntiBotException | ParsingException | RuntimeException e) {
                 logPerformance(videoId, "ejs.playerMetadata.localFailed", startedAtNanos);
             }
         }
@@ -264,7 +264,7 @@ public final class YoutubeJavaScriptPlayerManager {
     }
 
     @Nonnull
-    private static PlayerMetadata fetchLatestPlayerMetadata() throws ParsingException {
+    private static PlayerMetadata fetchLatestPlayerMetadata() throws IOException, AntiBotException, ParsingException {
         final Map<String, List<String>> headers = new HashMap<>();
         headers.put("User-Agent", Collections.singletonList(USER_AGENT));
 
@@ -285,10 +285,6 @@ public final class YoutubeJavaScriptPlayerManager {
             final int signatureTimestamp = responseJson.getInt("signatureTimestamp");
             return new PlayerMetadata(playerId, signatureTimestamp,
                     System.currentTimeMillis() + PLAYER_METADATA_TTL_MILLIS);
-        } catch (final IOException e) {
-            throw new ParsingException("Failed to fetch latest player metadata", e);
-        } catch (final AntiBotException e) {
-            throw new ParsingException("Failed to fetch latest player metadata", e);
         } catch (final JsonParserException e) {
             throw new ParsingException("Failed to parse latest player metadata", e);
         }

@@ -1,6 +1,6 @@
 package org.schabi.newpipe.extractor.exceptions;
 
-public class GeographicRestrictionException extends ContentNotAvailableException {
+public class GeographicRestrictionException extends AccessRestrictedException {
     public GeographicRestrictionException(final String message) {
         super(message);
     }

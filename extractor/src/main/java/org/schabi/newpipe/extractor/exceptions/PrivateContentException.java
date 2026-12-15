@@ -1,6 +1,6 @@
 package org.schabi.newpipe.extractor.exceptions;
 
-public class PrivateContentException extends ContentNotAvailableException {
+public class PrivateContentException extends AccessRestrictedException {
     public PrivateContentException(final String message) {
         super(message);
     }

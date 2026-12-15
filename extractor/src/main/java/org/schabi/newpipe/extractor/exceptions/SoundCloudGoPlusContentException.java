@@ -1,6 +1,6 @@
 package org.schabi.newpipe.extractor.exceptions;
 
-public class SoundCloudGoPlusContentException extends ContentNotAvailableException {
+public class SoundCloudGoPlusContentException extends PaidContentException {
     public SoundCloudGoPlusContentException() {
         super("This track is a SoundCloud Go+ track");
     }

@@ -6,6 +6,7 @@ import com.grack.nanojson.JsonParser;
 import com.grack.nanojson.JsonParserException;
 import org.schabi.newpipe.extractor.NewPipe;
 import org.schabi.newpipe.extractor.downloader.Response;
+import org.schabi.newpipe.extractor.exceptions.AntiBotException;
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
 import org.schabi.newpipe.extractor.localization.Localization;
 
@@ -48,11 +49,11 @@ public final class YoutubeApiDecoder {
      * @param playerId  the YouTube player ID (8-character hash)
      * @param signature the obfuscated signature to decode
      * @return the deobfuscated signature
-     * @throws ParsingException if the API call fails or returns invalid data
+     * @throws ParsingException if the response cannot be decoded
      */
     @Nonnull
     static String decodeSignature(@Nonnull final String playerId,
-                                  @Nonnull final String signature) throws ParsingException {
+                                  @Nonnull final String signature) throws IOException, AntiBotException, ParsingException {
         return decode(playerId, "sig", signature);
     }
 
@@ -62,12 +63,12 @@ public final class YoutubeApiDecoder {
      * @param playerId          the YouTube player ID (8-character hash)
      * @param nParameter        the obfuscated n parameter to decode
      * @return the deobfuscated n parameter
-     * @throws ParsingException if the API call fails or returns invalid data
+     * @throws ParsingException if the response cannot be decoded
      */
     @Nonnull
     static String decodeThrottlingParameter(@Nonnull final String playerId,
                                             @Nonnull final String nParameter)
-            throws ParsingException {
+            throws IOException, AntiBotException, ParsingException {
         return decode(playerId, "n", nParameter);
     }
 
@@ -78,12 +79,12 @@ public final class YoutubeApiDecoder {
      * @param paramType  the parameter type ("sig" or "n")
      * @param value      the obfuscated value to decode
      * @return the deobfuscated value
-     * @throws ParsingException if the API call fails or returns invalid data
+     * @throws ParsingException if the response cannot be decoded
      */
     @Nonnull
     private static String decode(@Nonnull final String playerId,
                                  @Nonnull final String paramType,
-                                 @Nonnull final String value) throws ParsingException {
+                                 @Nonnull final String value) throws IOException, AntiBotException, ParsingException {
         final String cacheKey = playerId + ":" + paramType + ":" + value;
         final String cachedResult = DECODE_CACHE.get(cacheKey);
         if (cachedResult != null) {
@@ -137,12 +138,8 @@ public final class YoutubeApiDecoder {
 
             DECODE_CACHE.put(cacheKey, decodedValue);
             return decodedValue;
-        } catch (final IOException e) {
-            throw new ParsingException("Failed to call decode API", e);
         } catch (final JsonParserException e) {
             throw new ParsingException("Failed to parse API response", e);
-        } catch (final Exception e) {
-            throw new ParsingException("Unexpected error during decoding", e);
         }
     }
 
@@ -178,13 +175,13 @@ public final class YoutubeApiDecoder {
      * @param signatureParams list of obfuscated signatures to decode (can be null or empty)
      * @param nParams         list of obfuscated n parameters to decode (can be null or empty)
      * @return a BatchDecodeResult containing the decoded values
-     * @throws ParsingException if the API call fails or returns invalid data
+     * @throws ParsingException if the response cannot be decoded
      */
     @Nonnull
     static BatchDecodeResult decodeBatch(@Nonnull final String playerId,
                                          @Nullable final List<String> signatureParams,
                                          @Nullable final List<String> nParams)
-            throws ParsingException {
+            throws IOException, AntiBotException, ParsingException {
         final YoutubeJavaScriptDecoder decoder = localDecoder;
         if (decoder != null) {
             try {
@@ -305,12 +302,8 @@ public final class YoutubeApiDecoder {
             }
 
             return new BatchDecodeResult(sigResults, nResults);
-        } catch (final IOException e) {
-            throw new ParsingException("Failed to call batch decode API", e);
         } catch (final JsonParserException e) {
             throw new ParsingException("Failed to parse batch API response", e);
-        } catch (final Exception e) {
-            throw new ParsingException("Unexpected error during batch decoding", e);
         }
     }
 

@@ -1,6 +1,6 @@
 package org.schabi.newpipe.extractor.exceptions;
 
-public class WebViewUnavailableException extends ExtractionException {
+public class WebViewUnavailableException extends EnvironmentException {
     private final boolean retryable;
 
     public WebViewUnavailableException(final String message) {

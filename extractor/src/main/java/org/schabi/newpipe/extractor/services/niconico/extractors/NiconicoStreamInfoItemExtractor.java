@@ -38,11 +38,6 @@ public class NiconicoStreamInfoItemExtractor implements StreamInfoItemExtractor 
     }
 
     @Override
-    public boolean isAd() throws ParsingException {
-        return false;
-    }
-
-    @Override
     public long getDuration() throws ParsingException {
         return item.getLong("lengthSeconds");
     }

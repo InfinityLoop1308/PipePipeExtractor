@@ -51,11 +51,6 @@ public class NiconicoPlaylistContentItemExtractor implements StreamInfoItemExtra
     }
 
     @Override
-    public boolean isAd() throws ParsingException {
-        return false;
-    }
-
-    @Override
     public long getDuration() throws ParsingException {
         return item.getLong("duration");
     }
