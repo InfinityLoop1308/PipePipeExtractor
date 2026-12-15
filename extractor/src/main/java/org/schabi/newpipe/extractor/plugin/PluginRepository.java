@@ -27,7 +27,7 @@ import javax.annotation.Nullable;
  *     "name": "MyService",
  *     "versionCode": 3,
  *     "versionName": "1.2.0",
- *     "apiVersion": "2.0",
+ *     "apiVersion": "1.3",
  *     "author": "Jane Doe",
  *     "package": "myservice-3.ppp",           // absolute or relative to the index url
  *     "sha256": "hex",
