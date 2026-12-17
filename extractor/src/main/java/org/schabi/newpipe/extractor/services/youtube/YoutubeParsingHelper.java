@@ -1605,7 +1605,7 @@ YoutubeParsingHelper {
                 .value(RACY_CHECK_OK, true)
                 .done()).getBytes(StandardCharsets.UTF_8);
         return new YoutubePlayerRequest(body, poTokenResult.getVisitorData(),
-                poTokenResult.getClientVersion());
+                poTokenResult.getClientVersion(), poTokenResult.getUserSessionId());
     }
 
     public static CancellableCall getJsonPlayerResponseAsync(final String endpoint,
@@ -1616,7 +1616,7 @@ YoutubeParsingHelper {
                                                              final Downloader.AsyncCallback callback)
             throws IOException, ExtractionException {
         return getJsonPlayerResponseAsyncInternal(endpoint, body, localization, clientId, userAgent,
-                callback, false);
+                callback, false, null);
     }
 
     public static CancellableCall getJsonPlayerResponseAsync(
@@ -1629,10 +1629,11 @@ YoutubeParsingHelper {
             throws IOException, ExtractionException {
         if (request.getClientVersion() != null && !request.getClientVersion().isEmpty()) {
             return getJsonPlayerResponseAsyncInternal(endpoint, request.getBody(), localization,
-                    clientId, request.getClientVersion(), userAgent, callback, true);
+                    clientId, request.getClientVersion(), userAgent, callback, true,
+                    request.getUserSessionId());
         }
         return getJsonPlayerResponseAsyncInternal(endpoint, request.getBody(), localization,
-                clientId, userAgent, callback, true);
+                clientId, userAgent, callback, true, request.getUserSessionId());
     }
 
     private static CancellableCall getJsonPlayerResponseAsyncInternal(
@@ -1642,7 +1643,8 @@ YoutubeParsingHelper {
             final String clientId,
             final String userAgent,
             final Downloader.AsyncCallback callback,
-            final boolean playerRequestPrepared)
+            final boolean playerRequestPrepared,
+            @Nullable final String userSessionId)
             throws IOException, ExtractionException {
         final Map<String, List<String>> headers = new HashMap<>();
         headers.put("Content-Type", singletonList("application/json"));
@@ -1650,7 +1652,7 @@ YoutubeParsingHelper {
         headers.put("X-YouTube-Client-Name", singletonList(clientId));
         headers.put("X-Youtube-Client-Version", singletonList(getClientVersion()));
 
-        addLoggedInHeaders(headers);
+        addLoggedInHeaders(headers, userSessionId);
         return getDownloader().postAsync(YOUTUBEI_V1_URL + endpoint + "?" + DISABLE_PRETTY_PRINT_PARAMETER, headers, body, localization, callback);
     }
 
@@ -1663,7 +1665,7 @@ YoutubeParsingHelper {
                                                              final Downloader.AsyncCallback callback)
             throws IOException, ExtractionException {
         return getJsonPlayerResponseAsyncInternal(endpoint, body, localization, clientId,
-                clientVersion, userAgent, callback, false);
+                clientVersion, userAgent, callback, false, null);
     }
 
     public static CancellableCall getJsonPlayerResponseAsync(
@@ -1676,7 +1678,7 @@ YoutubeParsingHelper {
             final Downloader.AsyncCallback callback)
             throws IOException, ExtractionException {
         return getJsonPlayerResponseAsyncInternal(endpoint, request.getBody(), localization,
-                clientId, clientVersion, userAgent, callback, true);
+                clientId, clientVersion, userAgent, callback, true, request.getUserSessionId());
     }
 
     private static CancellableCall getJsonPlayerResponseAsyncInternal(
@@ -1687,14 +1689,15 @@ YoutubeParsingHelper {
             final String clientVersion,
             final String userAgent,
             final Downloader.AsyncCallback callback,
-            final boolean playerRequestPrepared)
+            final boolean playerRequestPrepared,
+            @Nullable final String userSessionId)
             throws IOException, ExtractionException {
         final Map<String, List<String>> headers = new HashMap<>();
         headers.put("Content-Type", singletonList("application/json"));
         headers.put("User-Agent", singletonList(userAgent));
         headers.put("X-YouTube-Client-Name", singletonList(clientId));
         headers.put("X-Youtube-Client-Version", singletonList(clientVersion));
-        addLoggedInHeaders(headers);
+        addLoggedInHeaders(headers, userSessionId);
         return getDownloader().postAsync(YOUTUBEI_V1_URL + endpoint + "?"
                 + DISABLE_PRETTY_PRINT_PARAMETER, headers, body, localization, callback);
     }
@@ -1897,14 +1900,26 @@ YoutubeParsingHelper {
     }
 
     public static void addLoggedInHeaders(@Nonnull final Map<String, List<String>> headers) throws ExtractionException {
+        addLoggedInHeaders(headers, null);
+    }
+
+    public static void addLoggedInHeaders(@Nonnull final Map<String, List<String>> headers,
+                                         @Nullable final String userSessionId)
+            throws ExtractionException {
         if(ServiceList.YouTube.hasTokens()) {
             headers.put("Cookie", singletonList(ServiceList.YouTube.getTokens()));
             try {
-                headers.put("Authorization", singletonList(getAuthorizationHeader(ServiceList.YouTube.getTokens())));
+                final String origin = headers.getOrDefault("Origin",
+                        singletonList("https://www.youtube.com")).get(0);
+                final String authorization = getAuthorizationHeader(
+                        ServiceList.YouTube.getTokens(), origin, userSessionId);
+                if (authorization != null) {
+                    headers.put("Authorization", singletonList(authorization));
+                    headers.put("X-Origin", singletonList(origin));
+                }
             } catch (Exception e) {
                 throw new ExtractionException("Failed to get authorization header", e);
             }
-            headers.put("X-Origin", singletonList("https://www.youtube.com"));
             headers.put("DNT", singletonList("1"));
         }
     }
@@ -2508,18 +2523,41 @@ YoutubeParsingHelper {
     /**
      * Auth
      */
-    public static Map<String, String> parseCookies(String cookie) {
-        Map<String, String> cookies = new HashMap<>();
-        String[] cookiePairs = cookie.split("; ");
-        for (String pair : cookiePairs) {
-            String[] keyValue = pair.split("=", 2);
-            if (keyValue.length == 2) {
-                cookies.put(keyValue[0], keyValue[1]);
-            } else {
-                throw new IllegalArgumentException("Cookie has invalid format");
+    public static Map<String, String> parseCookies(@Nullable final String cookie) {
+        final Map<String, String> cookies = new HashMap<>();
+        if (cookie == null) {
+            return cookies;
+        }
+        for (final String pair : cookie.split(";")) {
+            final int separator = pair.indexOf('=');
+            if (separator > 0) {
+                cookies.put(pair.substring(0, separator).trim(),
+                        pair.substring(separator + 1).trim());
             }
         }
         return cookies;
+    }
+
+    /** LOGIN_INFO is removed on logout even when SAPISID-family cookies remain. */
+    public static boolean hasAuthenticationCookies(@Nullable final String cookie) {
+        final Map<String, String> cookies = parseCookies(cookie);
+        return cookies.containsKey("LOGIN_INFO") && Stream.of(
+                "SAPISID", "__Secure-1PAPISID", "__Secure-3PAPISID")
+                .anyMatch(name -> !isNullOrEmpty(cookies.get(name)));
+    }
+
+    /** DATASYNC_ID is user|| for primary channels and channel||user for secondary channels. */
+    @Nullable
+    public static String extractUserSessionId(@Nullable final String dataSyncId) {
+        if (isNullOrEmpty(dataSyncId)) {
+            return null;
+        }
+        final int separator = dataSyncId.indexOf("||");
+        if (separator < 0) {
+            return dataSyncId;
+        }
+        final String second = dataSyncId.substring(separator + 2);
+        return second.isEmpty() ? dataSyncId.substring(0, separator) : second;
     }
 
     public static String sha1(String input) throws NoSuchAlgorithmException {
@@ -2534,24 +2572,36 @@ YoutubeParsingHelper {
         return hexString.toString();
     }
 
-    public static String getAuthorizationHeader(String cookie) throws NoSuchAlgorithmException {
-        String ytURL = "https://www.youtube.com";
+    @Nullable
+    public static String getAuthorizationHeader(@Nullable final String cookie)
+            throws NoSuchAlgorithmException {
+        return getAuthorizationHeader(cookie, "https://www.youtube.com", null);
+    }
 
-        Map<String, String> cookies = parseCookies(cookie);
-        String sapisid = cookies.get("SAPISID");
-
-        if (sapisid == null) {
-            sapisid = cookies.get("__Secure-3PAPISID");
-            if (sapisid == null) {
-                throw new IllegalArgumentException("SAPISID not found in cookies");
+    /** Builds all available SID schemes, optionally bound to the current user session. */
+    @Nullable
+    public static String getAuthorizationHeader(@Nullable final String cookie,
+                                                @Nonnull final String origin,
+                                                @Nullable final String userSessionId)
+            throws NoSuchAlgorithmException {
+        final Map<String, String> cookies = parseCookies(cookie);
+        final String thirdParty = cookies.get("__Secure-3PAPISID");
+        final String sapisid = isNullOrEmpty(cookies.get("SAPISID"))
+                ? thirdParty : cookies.get("SAPISID");
+        final String[] schemes = {"SAPISIDHASH", "SAPISID1PHASH", "SAPISID3PHASH"};
+        final String[] values = {sapisid, cookies.get("__Secure-1PAPISID"), thirdParty};
+        final long timestamp = Math.round(System.currentTimeMillis() / 1000.0);
+        final boolean hasUserSession = !isNullOrEmpty(userSessionId);
+        final List<String> authorizations = new ArrayList<>();
+        for (int i = 0; i < schemes.length; i++) {
+            if (!isNullOrEmpty(values[i])) {
+                final String input = (hasUserSession ? userSessionId + " " : "")
+                        + timestamp + " " + values[i] + " " + origin;
+                authorizations.add(schemes[i] + " " + timestamp + "_" + sha1(input)
+                        + (hasUserSession ? "_u" : ""));
             }
         }
-
-        long currentTimestamp = Instant.now().getEpochSecond();
-        String initialData = currentTimestamp + " " + sapisid + " " + ytURL;
-        String hash = sha1(initialData);
-
-        return "SAPISIDHASH " + currentTimestamp + "_" + hash;
+        return authorizations.isEmpty() ? null : String.join(" ", authorizations);
     }
 
     @Nonnull

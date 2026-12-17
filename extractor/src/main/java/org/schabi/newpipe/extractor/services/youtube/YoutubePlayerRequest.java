@@ -14,9 +14,25 @@ public final class YoutubePlayerRequest {
     @Nullable
     private final String clientVersion;
 
+    @Nullable
+    private final String userSessionId;
+
+    @Nullable
+    public String getUserSessionId() {
+        return userSessionId;
+    }
+
     YoutubePlayerRequest(@Nonnull final byte[] body,
                          @Nullable final String visitorData,
                          @Nullable final String clientVersion) {
+        this(body, visitorData, clientVersion, null);
+    }
+
+    YoutubePlayerRequest(@Nonnull final byte[] body,
+                         @Nullable final String visitorData,
+                         @Nullable final String clientVersion,
+                         @Nullable final String userSessionId) {
+        this.userSessionId = userSessionId;
         this.body = body;
         this.visitorData = visitorData;
         this.clientVersion = clientVersion;
