@@ -10,6 +10,7 @@ public enum SponsorBlockCategory {
     NON_MUSIC("music_offtopic"),
     PREVIEW("preview"),
     FILLER("filler"),
+    HOOK("hook"),
     PENDING("pending");
 
     private final String apiName;
@@ -38,6 +39,8 @@ public enum SponsorBlockCategory {
                 return SponsorBlockCategory.PREVIEW;
             case "filler":
                 return SponsorBlockCategory.FILLER;
+            case "hook":
+                return SponsorBlockCategory.HOOK;
             default:
                 throw new IllegalArgumentException("Invalid API name");
         }

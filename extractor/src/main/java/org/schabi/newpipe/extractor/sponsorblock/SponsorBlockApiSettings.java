@@ -12,4 +12,5 @@ public class SponsorBlockApiSettings {
     public boolean includeMusicCategory;
     public boolean includePreviewCategory;
     public boolean includeFillerCategory;
+    public boolean includeHookCategory;
 }
