@@ -59,8 +59,10 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.regex.Matcher;
@@ -368,8 +370,11 @@ YoutubeParsingHelper {
         }
     }
 
-    private static final Pattern LOCALIZED_SCHEDULED_DATE_PATTERN =
-            Pattern.compile("\\d{1,2}/\\d{1,2}/\\d{2,4}\\s+\\d{1,2}:\\d{2}");
+    // YouTube may prefix either date format with localized text such as "Kuhlelelwe umhlaka-".
+    private static final Pattern LOCALIZED_SCHEDULED_DATE_PATTERN = Pattern.compile(
+            "(?:\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}/\\d{2}) \\d{1,2}:\\d{2}");
+    private static final DateTimeFormatter SCHEDULED_DATE_FORMATTER =
+            DateTimeFormatter.ofPattern("[uuuu-MM-dd][M/d/yy] H:mm", Locale.US);
 
     public static OffsetDateTime parseDateFrom(final String textualUploadDate)
             throws ParsingException {
@@ -379,13 +384,10 @@ YoutubeParsingHelper {
             try {
                 return LocalDate.parse(textualUploadDate).atStartOfDay().atOffset(ZoneOffset.UTC);
             } catch (final DateTimeParseException e1) {
-                final java.util.regex.Matcher m =
-                        LOCALIZED_SCHEDULED_DATE_PATTERN.matcher(textualUploadDate);
-                if (m.find()) {
+                final Matcher matcher = LOCALIZED_SCHEDULED_DATE_PATTERN.matcher(textualUploadDate);
+                if (matcher.find()) {
                     try {
-                        return java.time.LocalDateTime.parse(m.group(),
-                                java.time.format.DateTimeFormatter.ofPattern(
-                                        "M/d/yy HH:mm", Locale.US))
+                        return LocalDateTime.parse(matcher.group(), SCHEDULED_DATE_FORMATTER)
                                 .atOffset(ZoneOffset.UTC);
                     } catch (final DateTimeParseException e2) {
                         // fall through
